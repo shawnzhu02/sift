@@ -138,5 +138,30 @@
     }
   }, true);
 
-  window.__siftWatch(sweep);
+  // Captions off: going fullscreen makes iOS and YouTube switch subtitles on by themselves.
+  // Turn every text track off, and press YouTube's CC button back if it's on.
+  function captionsOff() {
+    document.querySelectorAll('video').forEach(function (v) {
+      try {
+        for (var i = 0; i < v.textTracks.length; i++) {
+          var track = v.textTracks[i];
+          if (track.mode !== 'disabled') track.mode = 'disabled';
+        }
+        if (!v.__siftTracks) {
+          v.__siftTracks = true;
+          // Tracks YouTube adds later (or fullscreen adds) are switched off as they appear.
+          v.textTracks.addEventListener('addtrack', captionsOff);
+          v.textTracks.addEventListener('change', captionsOff);
+        }
+      } catch (e) {}
+    });
+    var cc = document.querySelector('.ytp-subtitles-button[aria-pressed="true"]');
+    if (cc) { try { cc.click(); } catch (e) {} }
+  }
+  ['fullscreenchange', 'webkitfullscreenchange', 'webkitbeginfullscreen', 'webkitendfullscreen',
+   'webkitpresentationmodechanged', 'play', 'loadedmetadata'].forEach(function (name) {
+    document.addEventListener(name, function () { captionsOff(); setTimeout(captionsOff, 400); }, true);
+  });
+
+  window.__siftWatch(function () { captionsOff(); sweep(); });
 })();

@@ -86,3 +86,12 @@ html[data-sift~="no-search"] ytm-topbar-menu-button-renderer:has(button[aria-lab
 html[data-sift~="no-search"] button[aria-label="Search YouTube"] {
   display: none !important;
 }
+
+/* Captions are never wanted: hide YouTube's caption layer and its CC button. */
+.ytp-caption-window-container,
+.caption-window,
+.ytp-caption-segment,
+button.ytp-subtitles-button,
+.ytp-subtitles-button {
+  display: none !important;
+}
