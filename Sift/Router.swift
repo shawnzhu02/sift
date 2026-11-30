@@ -59,6 +59,8 @@ enum Router {
     static let youtubeSubscriptions = URL(string: "https://m.youtube.com/feed/subscriptions")!
     /// Instagram's home feed limited to people you follow, newest first.
     static let instagramFollowing = URL(string: "https://www.instagram.com/?variant=following")!
+    /// Search for people (the Search tab's page); profiles and their Follow button open from it.
+    static let instagramSearch = URL(string: "https://www.instagram.com/explore/search/")!
 
     static func reelURL(_ id: String) -> URL {
         URL(string: "https://www.instagram.com/reel/\(id)/")!

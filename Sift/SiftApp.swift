@@ -1,7 +1,36 @@
 import SwiftUI
 
+/// Sift stays portrait, except while a video is fullscreen: then it may turn sideways.
+/// (The Info.plist lists landscape too; this decides when it is allowed.)
+final class SiftAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.videoIsFullscreen() ? .allButUpsideDown : .portrait
+    }
+
+    /// WebKit shows a fullscreen video in its own view controller (AVFullScreen..., WKFullScreen...)
+    /// presented over the app; any of them on top means a video is fullscreen.
+    static func videoIsFullscreen() -> Bool {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows }.flatMap { $0 }
+        for window in windows {
+            var top = window.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            if let top, isFullscreenPlayer(top) { return true }
+            // Some versions add the fullscreen controller as a child instead.
+            if let top, top.children.contains(where: isFullscreenPlayer) { return true }
+        }
+        return false
+    }
+
+    static func isFullscreenPlayer(_ controller: UIViewController) -> Bool {
+        let name = String(describing: type(of: controller))
+        return name.contains("FullScreen") || name.contains("Fullscreen") || name.contains("AVPlayerViewController")
+            || name.contains("AVFullScreen")
+    }
+}
+
 @main
 struct SiftApp: App {
+    @UIApplicationDelegateAdaptor(SiftAppDelegate.self) private var appDelegate
     @StateObject private var store = WebStore()
     @StateObject private var accounts = AccountStatus()
 
@@ -110,6 +139,8 @@ struct PagerView: View {
             WebPage(controller: store.controller(.feed))
         case .clips:
             ClipsPage()
+        case .search:
+            WebPage(controller: store.controller(.search))
         case .subscriptions:
             WebPage(controller: store.controller(.subscriptions))
         case .settings:

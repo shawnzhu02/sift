@@ -41,7 +41,7 @@ final class FeaturesTests: XCTestCase {
         XCTAssertFalse(f.ytHome)
         XCTAssertFalse(f.ytUpNext)
         XCTAssertFalse(f.ytAutoplay)
-        XCTAssertEqual(SiftTab.visible(f), [.messages, .subscriptions, .settings])
+        XCTAssertEqual(SiftTab.visible(f), [.messages, .search, .subscriptions, .settings])
     }
 
     func testCodableRoundTrip() throws {
@@ -69,8 +69,10 @@ final class FeaturesTests: XCTestCase {
     }
 
     func testTabsFollowSwitches() {
-        XCTAssertEqual(SiftTab.visible(with { $0.igFeed = true }), [.messages, .feed, .subscriptions, .settings])
-        XCTAssertEqual(SiftTab.visible(with { $0.ytShorts = .following }), [.messages, .clips, .subscriptions, .settings])
+        XCTAssertEqual(SiftTab.visible(with { $0.igFeed = true }), [.messages, .feed, .search, .subscriptions, .settings])
+        XCTAssertEqual(SiftTab.visible(with { $0.ytShorts = .following }), [.messages, .clips, .search, .subscriptions, .settings])
+        // Search is its own switch: off, the tab goes.
+        XCTAssertEqual(SiftTab.visible(with { $0.igSearch = false }), [.messages, .subscriptions, .settings])
     }
 
     func testFlags() {

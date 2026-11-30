@@ -8,6 +8,7 @@ enum SiftTab: Int, CaseIterable, Identifiable {
     case messages
     case feed
     case clips
+    case search
     case subscriptions
     case settings
 
@@ -18,6 +19,7 @@ enum SiftTab: Int, CaseIterable, Identifiable {
         case .messages: return "Messages"
         case .feed: return "Feed"
         case .clips: return "Clips"
+        case .search: return "Search"
         case .subscriptions: return "Subscriptions"
         case .settings: return "Settings"
         }
@@ -28,6 +30,7 @@ enum SiftTab: Int, CaseIterable, Identifiable {
         case .messages: return "bubble.left.and.bubble.right.fill"
         case .feed: return "square.grid.2x2.fill"
         case .clips: return "play.square.stack.fill"
+        case .search: return "magnifyingglass"
         case .subscriptions: return "play.rectangle.on.rectangle.fill"
         case .settings: return "gearshape.fill"
         }
@@ -37,6 +40,7 @@ enum SiftTab: Int, CaseIterable, Identifiable {
         allCases.filter { tab in
             switch tab {
             case .feed: return f.igFeed
+            case .search: return f.igSearch
             case .clips: return f.igReels != .off || f.ytShorts != .off
             default: return true
             }
@@ -54,13 +58,14 @@ enum SiftTab: Int, CaseIterable, Identifiable {
 enum WebRole: String, CaseIterable {
     case messages
     case feed
+    case search
     case reels
     case subscriptions
     case shorts
 
     var site: SiteID {
         switch self {
-        case .messages, .feed, .reels: return .instagram
+        case .messages, .feed, .search, .reels: return .instagram
         case .subscriptions, .shorts: return .youtube
         }
     }
@@ -118,6 +123,7 @@ final class WebStore: ObservableObject {
         switch role {
         case .messages: return Router.instagramInbox
         case .feed: return Router.instagramFollowing
+        case .search: return Router.instagramSearch
         case .subscriptions: return Router.youtubeSubscriptions
         case .reels:
             if features.features.igReels == .following {
@@ -149,6 +155,7 @@ final class WebStore: ObservableObject {
             switch target {
             case .messages: controller(.messages).goHome()
             case .feed: controller(.feed).goHome()
+            case .search: controller(.search).goHome()
             case .clips: controller(clipRole).goHome()
             case .subscriptions: controller(.subscriptions).goHome()
             case .settings: break
