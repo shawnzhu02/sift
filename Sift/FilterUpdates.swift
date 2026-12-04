@@ -14,7 +14,7 @@ enum FilterUpdates {
     /// Bump this (in this file only; the workflow reads it from here) when
     /// new filters need app code that older builds don't have, such as a new
     /// switch flag. Older builds then keep their built-in filters.
-    static let schema = 1
+    static let schema = 2
 
     /// Ed25519 public key that `filters.json` must be signed with.
     static let publicKeyBase64 = "eOt3pjMSrlFYC2YSGdwu0bNs+mabvvKhi+hRpTqOnTk="
@@ -22,8 +22,16 @@ enum FilterUpdates {
     static let bundleURL = URL(string: "https://raw.githubusercontent.com/shawnzhu02/sift-filters/main/filters.json")!
     static let signatureURL = URL(string: "https://raw.githubusercontent.com/shawnzhu02/sift-filters/main/filters.json.sig")!
 
-    /// Every file a bundle must carry. A bundle missing one is ignored.
-    static let fileNames = ["common.js", "swipe.js", "instagram.css", "instagram.js", "youtube.css", "youtube.js"]
+    /// Every file a bundle must carry: the two shared scripts, then a `.css`
+    /// and a `.js` per `SiteID`. A bundle missing one is ignored. Keep this a
+    /// plain list of names: scripts/build_filters.py reads it from this file.
+    static let fileNames = [
+        "common.js", "swipe.js",
+        "instagram.css", "instagram.js", "youtube.css", "youtube.js",
+        "reddit.css", "reddit.js", "linkedin.css", "linkedin.js", "x.css", "x.js",
+        "facebook.css", "facebook.js", "tiktok.css", "tiktok.js", "threads.css", "threads.js",
+        "snapchat.css", "snapchat.js", "pinterest.css", "pinterest.js", "twitch.css", "twitch.js",
+    ]
 
     /// How often to look for a new bundle while the app is in use.
     static let checkInterval: TimeInterval = 30 * 60

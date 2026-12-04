@@ -1,0 +1,78 @@
+/* Sift: Reddit (www.reddit.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+a[href*="reddit.app.link"],
+#xpromo-small-header,
+xpromo-nsfw-blocking-modal,
+shreddit-async-loader[bundlename*="app_selector"],
+/* Always hidden: promoted posts. */
+shreddit-ad-post,
+shreddit-comments-page-ad,
+shreddit-comment-tree-ad {
+  display: none !important;
+}
+
+/* Comments switch off: the comment tree under a post. */
+html[data-sift~="no-comments"] shreddit-comment-tree,
+html[data-sift~="no-comments"] #comment-tree,
+html[data-sift~="no-comments"] faceplate-partial[src*="/comments/"],
+html[data-sift~="no-comments"] comment-body-header {
+  display: none !important;
+}
+
+/* Popular and All switch off: links to the site-wide feeds. */
+html[data-sift~="no-popular"] a[href="/r/popular/"],
+html[data-sift~="no-popular"] a[href="/r/all/"],
+html[data-sift~="no-popular"] a[href="/r/popular"],
+html[data-sift~="no-popular"] a[href="/r/all"] {
+  display: none !important;
+}
+
+/* Posting switch off: Create post buttons. */
+html[data-sift~="no-posting"] a[href$="/submit"],
+html[data-sift~="no-posting"] a[href*="/submit/"],
+html[data-sift~="no-posting"] a[href*="/submit?"],
+html[data-sift~="no-posting"] create-post-entry-point-wrapper {
+  display: none !important;
+}
+
+/* Chat switch off: the chat button. */
+html[data-sift~="no-chat"] a[href*="chat.reddit.com"],
+html[data-sift~="no-chat"] reddit-chat-nav-button {
+  display: none !important;
+}
+
+/* Inbox switch off: the notifications bell. */
+html[data-sift~="no-notifications"] a[href="/notifications"],
+html[data-sift~="no-notifications"] a[href="/notifications/"],
+html[data-sift~="no-notifications"] #notifications-inbox-button {
+  display: none !important;
+}
+
+/* Search switch off: the search box. */
+html[data-sift~="no-search"] reddit-search-large,
+html[data-sift~="no-search"] faceplate-search-input,
+html[data-sift~="no-search"] a[href^="/search"] {
+  display: none !important;
+}
+
+/* Communities switch off: recommended community shelves. */
+html[data-sift~="no-communities"] community-recommendation,
+html[data-sift~="no-communities"] [data-testid="community-recommendation"],
+html[data-sift~="no-communities"] recommended-communities {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off: the slide-out menu and its button. */
+html[data-sift~="no-nav"] #navbar-menu-button,
+html[data-sift~="no-nav"] reddit-sidebar-nav,
+html[data-sift~="no-nav"] #left-sidebar-container,
+html[data-sift~="no-nav"] #flex-left-nav-container {
+  display: none !important;
+}

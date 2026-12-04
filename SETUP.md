@@ -1,6 +1,6 @@
 # Sift setup
 
-Sift is an iPhone app that shows Instagram DMs and YouTube Subscriptions and nothing else.
+Sift is an iPhone app that shows Instagram DMs and YouTube Subscriptions and nothing else, until you turn on more (more of each app, or more apps) in its Settings.
 It loads the mobile websites in its own browser and filters them (the same approach SocialLite uses).
 GitHub Actions builds the app on a Mac in the cloud and uploads it to TestFlight.
 
@@ -54,7 +54,7 @@ Then move the .p8 file somewhere safe (not Downloads). Anyone with it can manage
 ## 6. First run
 
 1. Open Sift. The Connect screen has a **Connect** button for Instagram and for YouTube. In each login form, tap the password box, then **Passwords** above the keyboard, to fill your saved password with Face ID.
-2. Swipe left or right anywhere to switch between Messages, Subscriptions and Settings. Settings shows whether each account is connected.
+2. The bottom bar has one tab per app, then Settings. Swipe left or right anywhere to move between an app's pages and on to the next app. Settings shows whether each account is connected, and has an **Apps** list to turn on more apps (marked Beta) and reorder the tabs.
 3. Delete the native Instagram and YouTube apps, or block them (next section). If they stay, nothing stops you opening them.
 
 ## 7. Blocking the native apps
@@ -74,7 +74,11 @@ Optional: also block the websites in Safari, so Safari isn't a way around Sift. 
 
 ## Fixing filters later
 
-YouTube and Instagram change their pages. If something sneaks back in (for example a Shorts row), the fix is a selector in `Sift/Resources/youtube.css`, `youtube.js`, `instagram.css` or `instagram.js`. URL rules live in `Sift/Router.swift`, and their tests are in `SiftTests/RouterTests.swift`. Push to `main` and a new TestFlight build is uploaded.
+The sites change their pages. If something sneaks back in (for example a Shorts row), the fix is a selector in that site's `Sift/Resources/<site>.css` or `<site>.js`. A push to `main` that only touches `Sift/Resources` ships over the air (the Filters workflow), with no new build.
+
+URL rules for Instagram and YouTube live in `Sift/Router.swift`; for every other site they are the `routes` in its entry in `Sift/Sites.swift`. Tests are in `SiftTests/RouterTests.swift`, `FeaturesTests.swift` and `SitesTests.swift`. Every branch runs the tests; a push to `main` that changes Swift also uploads a new TestFlight build.
+
+The nine Beta apps' page filters were written from each site's markup and are less tested than Instagram's and YouTube's. Their URL blocking is tested; expect to fix selectors as testers report leaks.
 
 ## Known limits
 
@@ -89,14 +93,14 @@ Friends install Sift through one TestFlight link. Apple reviews the first build 
 **One-time setup.** Set these once from Git Bash in this folder (they stay out of the code):
 
 ```
-gh variable set BETA_FEEDBACK_EMAIL --body "you@example.com"
-gh variable set BETA_CONTACT_FIRST --body "First"
-gh variable set BETA_CONTACT_LAST --body "Last"
-gh variable set BETA_CONTACT_EMAIL --body "you@example.com"
+gh secret set BETA_FEEDBACK_EMAIL --body "you@example.com"
+gh secret set BETA_CONTACT_FIRST --body "First"
+gh secret set BETA_CONTACT_LAST --body "Last"
+gh secret set BETA_CONTACT_EMAIL --body "you@example.com"
 gh secret set BETA_CONTACT_PHONE --body "+1 555 555 5555"
 ```
 
-`BETA_PRIVACY_URL` is already set; it points to a secret gist made from `PRIVACY.md`. Optional: `gh variable set BETA_LINK_LIMIT --body 50` caps how many people can join through the link.
+`BETA_PRIVACY_URL` (also a secret) is already set; it points to a secret gist made from `PRIVACY.md`. When `PRIVACY.md` changes, update that gist too. Optional: `gh variable set BETA_LINK_LIMIT --body 50` caps how many people can join through the link.
 
 Apple shows the contact details only to its reviewers, never to testers.
 
@@ -107,7 +111,7 @@ Apple shows the contact details only to its reviewers, never to testers.
 3. The run fills in the test information, adds the build to the **Friends** group and submits it to Beta App Review.
 4. Once Apple approves the build, run it once more. The run's summary prints the public link (`https://testflight.apple.com/join/...`). Text that link to friends. They install the TestFlight app, tap the link, then tap **Install**.
 
-Friends sign in with their own Instagram and Google accounts. Sift has no account of its own.
+Friends sign in with their own accounts on each site. Sift has no account of its own.
 
 ## Over-the-air filter updates
 

@@ -1,22 +1,14 @@
 import Foundation
 
-/// The two filtered sites. Each gets its own tab and web view.
-enum SiteID: String, CaseIterable, Identifiable {
-    case instagram
-    case youtube
-
-    var id: String { rawValue }
-}
-
 /// What the web view should do with a URL.
 enum RouteDecision: Equatable {
     /// Load it.
     case allow
     /// Load this URL instead (replaces the history entry for in-page changes).
     case redirect(URL)
-    /// The URL belongs to the other site: open it in that tab.
+    /// The URL belongs to another app that is turned on: open it in that tab.
     case switchTab(SiteID, URL)
-    /// Not Instagram or YouTube: hand it to Safari.
+    /// Not one of the apps that are on: hand it to Safari.
     case openExternal(URL)
     /// Drop it (for example `instagram://` links that would open the native app).
     case block
@@ -54,6 +46,8 @@ struct RoutePolicy: Equatable {
 ///
 /// YouTube: Subscriptions, search, channels, watch pages and settings.
 /// Home, Shorts and trending feeds go to Subscriptions.
+///
+/// Every other site is decided by `generic`, from the routes in its `SiteSpec`.
 enum Router {
     static let instagramInbox = URL(string: "https://www.instagram.com/direct/inbox/")!
     static let youtubeSubscriptions = URL(string: "https://m.youtube.com/feed/subscriptions")!
@@ -70,11 +64,10 @@ enum Router {
         URL(string: "https://m.youtube.com/shorts/\(id)")!
     }
 
-    static func start(for site: SiteID) -> URL {
-        switch site {
-        case .instagram: return instagramInbox
-        case .youtube: return youtubeSubscriptions
-        }
+    /// Where a site's tab starts, and where its blocked pages go: its first
+    /// page that is switched on.
+    static func start(for site: SiteID, features: Features = .strict) -> URL {
+        features.pages(for: site)[0].start
     }
 
     // MARK: - Entry point
@@ -103,63 +96,106 @@ enum Router {
         guard let host = url.host?.lowercased() else { return .allow }
 
         if let target = unwrapRedirect(url) {
-            return crossing(to: target, from: tab)
+            return crossing(to: target, from: tab, policy)
         }
 
-        guard let site = site(forHost: host) else {
-            return isAuthHost(host, for: tab) || isAuthPage(url, for: tab) ? .allow : .openExternal(url)
-        }
-        if site != tab {
-            return .switchTab(site, url)
+        let owner = Self.site(forHost: host)
+        if owner != tab {
+            // Sign-in pages on another host stay in this tab.
+            if isAuthHost(url, for: tab) || isAuthPage(url, for: tab) { return .allow }
+            guard let owner, policy.features.isEnabled(owner) else { return .openExternal(url) }
+            return .switchTab(owner, url)
         }
 
         switch tab {
         case .instagram: return instagram(url, context, policy)
         case .youtube: return youtube(url, context, policy)
+        default: return generic(url, in: tab, context, policy)
         }
+    }
+
+    // MARK: - Sites decided by their table
+
+    /// The switch a URL belongs to on a table-driven site, if any.
+    static func feature(for url: URL, in spec: SiteSpec) -> String? {
+        let host = url.host?.lowercased() ?? ""
+        let seg = segments(url)
+        for route in spec.routes {
+            if let only = route.host, host != only, !host.hasSuffix("." + only) { continue }
+            if route.paths.contains(where: { matches($0, seg, reserved: spec.reserved) }) {
+                return route.feature
+            }
+        }
+        return nil
+    }
+
+    /// One route pattern against a path. See `SiteRoute` for the pattern rules.
+    static func matches(_ pattern: String, _ seg: [String], reserved: Set<String> = []) -> Bool {
+        if pattern == "/**" { return true }
+        var text = pattern
+        let exact = text.hasSuffix("$")
+        if exact { text.removeLast() }
+        let parts = text.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        if parts.isEmpty { return seg.isEmpty }
+        guard seg.count >= parts.count, !exact || seg.count == parts.count else { return false }
+        for (i, part) in parts.enumerated() {
+            let s = seg[i].lowercased()
+            if part == "*" { continue }
+            if part == ":user" {
+                if reserved.contains(s) { return false }
+                continue
+            }
+            if part != s { return false }
+        }
+        return true
+    }
+
+    static func generic(_ url: URL, in site: SiteID, _ ctx: RouteContext, _ policy: RoutePolicy) -> RouteDecision {
+        let spec = site.spec
+        guard let blocked = feature(for: url, in: spec), !policy.features.isOn(blocked, site) else {
+            return .allow
+        }
+        // Blocked: go to the site's first page that is on. If that page is
+        // behind the same switch (it should never be), use the account page.
+        var target = start(for: site, features: policy.features)
+        if feature(for: target, in: spec) == blocked { target = spec.accountURL }
+        return same(target, url) ? .allow : .redirect(target)
+    }
+
+    /// Same page, ignoring a trailing slash and the query.
+    private static func same(_ a: URL, _ b: URL) -> Bool {
+        a.host?.lowercased() == b.host?.lowercased() && segments(a) == segments(b)
     }
 
     // MARK: - Hosts
 
     static func site(forHost host: String) -> SiteID? {
-        let h = host.lowercased()
-        if h == "instagram.com" || h.hasSuffix(".instagram.com") || h == "instagr.am" {
-            return .instagram
-        }
-        if h == "youtube.com" || h.hasSuffix(".youtube.com") || h == "youtu.be" {
-            return .youtube
-        }
-        return nil
+        SiteID.allCases.first { $0.spec.owns(host: host) }
     }
 
-    /// Exact login and account hosts each site needs inside its own tab.
-    static let authHosts: [SiteID: Set<String>] = [
-        .instagram: ["www.facebook.com", "m.facebook.com", "auth.meta.com", "accountscenter.meta.com"],
-        .youtube: ["accounts.google.com", "consent.google.com", "myaccount.google.com", "gds.google.com"],
-    ]
-
-    static func isAuthHost(_ host: String, for tab: SiteID) -> Bool {
-        authHosts[tab]?.contains(host.lowercased()) ?? false
+    /// A sign-in page on another host that this site needs inside its own
+    /// tab (exact hosts from the site's table, some limited to a few paths).
+    static func isAuthHost(_ url: URL, for tab: SiteID) -> Bool {
+        guard let host = url.host?.lowercased(), let paths = tab.spec.auth[host] else { return false }
+        if paths.isEmpty { return true }
+        let path = url.path.lowercased()
+        return paths.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
     /// Google sign-in sometimes passes through www.google.com. Only its login
-    /// paths load in the YouTube tab; search and everything else go to Safari.
+    /// paths load, and only in a tab that signs in with Google; search and
+    /// everything else go to Safari.
     static let googleLoginPaths = ["/accounts", "/signin", "/sorry", "/recaptcha", "/gsi"]
 
     static func isAuthPage(_ url: URL, for tab: SiteID) -> Bool {
-        guard tab == .youtube, url.host?.lowercased() == "www.google.com" else { return false }
+        guard tab.spec.auth["accounts.google.com"] != nil, url.host?.lowercased() == "www.google.com" else { return false }
         let path = url.path.lowercased()
         return googleLoginPaths.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
     /// Login pages that the Connect buttons open.
     static func loginURL(for site: SiteID) -> URL {
-        switch site {
-        case .instagram:
-            return URL(string: "https://www.instagram.com/accounts/login/?next=%2Fdirect%2Finbox%2F")!
-        case .youtube:
-            return URL(string: "https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Dm%26next%3D%252Ffeed%252Fsubscriptions")!
-        }
+        site.spec.loginURL
     }
 
     /// Link-wrapping redirectors: returns the real destination.
@@ -181,14 +217,25 @@ enum Router {
         if (host == "www.google.com" || host == "google.com"), path == "/url" {
             return queryURL(url, "q") ?? queryURL(url, "url")
         }
+        // Outbound-link wrappers on the newer sites.
+        if host == "out.reddit.com" {
+            return queryURL(url, "url")
+        }
+        if (host == "l.facebook.com" || host == "lm.facebook.com"), path == "/l.php" {
+            return queryURL(url, "u")
+        }
+        if site(forHost: host) == .linkedin, path == "/redir/redirect" || path == "/safety/go" {
+            return queryURL(url, "url")
+        }
         return nil
     }
 
-    private static func crossing(to target: URL, from tab: SiteID) -> RouteDecision {
+    private static func crossing(to target: URL, from tab: SiteID, _ policy: RoutePolicy) -> RouteDecision {
         guard let host = target.host?.lowercased(), let site = site(forHost: host) else {
             return .openExternal(target)
         }
-        return site == tab ? .redirect(target) : .switchTab(site, target)
+        if site == tab { return .redirect(target) }
+        return policy.features.isEnabled(site) ? .switchTab(site, target) : .openExternal(target)
     }
 
     // MARK: - Instagram
@@ -242,6 +289,13 @@ enum Router {
         case "create":
             return f.igPosting ? .allow : .redirect(instagramInbox)
 
+        case "p":
+            // A post's own comments page: /p/<id>/comments/
+            if seg.count >= 3, seg[2].lowercased() == "comments", !f.igComments {
+                return .redirect(URL(string: "https://www.instagram.com/p/\(seg[1])/")!)
+            }
+            return .allow
+
         case "accounts":
             if seg.count >= 2, seg[1].lowercased() == "activity" {
                 return f.igNotifications ? .allow : .redirect(instagramInbox)
@@ -266,6 +320,9 @@ enum Router {
             // A profile's Reels tab: back to the profile grid unless Reels are on.
             if second == "reels" {
                 return f.igReels == .off ? .redirect(URL(string: "https://www.instagram.com/\(seg[0])/")!) : .allow
+            }
+            if second == "saved" {
+                return f.igSaved ? .allow : .redirect(instagramInbox)
             }
             return .allow
         }
@@ -442,6 +499,8 @@ enum Router {
         case .youtube:
             guard seg.first?.lowercased() == "shorts", seg.count >= 2 else { return nil }
             return seg[1]
+        default:
+            return nil
         }
     }
 

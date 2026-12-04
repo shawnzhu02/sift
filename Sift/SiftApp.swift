@@ -61,7 +61,7 @@ struct RootView: View {
         .overlay(alignment: .top) {
             VStack(spacing: 6) {
                 if let site = accounts.justConnected {
-                    Toast(text: "\(site == .instagram ? "Instagram" : "YouTube") connected", symbol: "checkmark.circle.fill", tint: .green)
+                    Toast(text: "\(site.spec.name) connected", symbol: "checkmark.circle.fill", tint: .green)
                 }
                 if let note = store.note {
                     Toast(text: note, symbol: "hand.raised.fill", tint: .indigo)
@@ -93,7 +93,8 @@ struct RootView: View {
             #if DEBUG
             if TestPage.isActive { return }
             #endif
-            if !accounts.allConnected && !connectDismissed { showConnect = true }
+            let sites = store.features.features.enabledSites
+            if !accounts.allConnected(sites) && !connectDismissed { showConnect = true }
         }
         .fullScreenCover(isPresented: $showConnect) {
             ConnectView {
@@ -106,8 +107,8 @@ struct RootView: View {
     }
 }
 
-/// The visible tabs side by side, sliding to the current one. Every web
-/// view stays alive, so switching tabs never reloads a page.
+/// The visible tabs side by side, sliding to the current one. Web views that
+/// have been opened stay alive, so switching tabs never reloads a page.
 struct PagerView: View {
     @EnvironmentObject private var store: WebStore
     @EnvironmentObject private var features: FeatureStore
@@ -133,16 +134,8 @@ struct PagerView: View {
     @ViewBuilder
     private func page(_ tab: SiftTab) -> some View {
         switch tab {
-        case .messages:
-            WebPage(controller: store.controller(.messages))
-        case .feed:
-            WebPage(controller: store.controller(.feed))
-        case .clips:
-            ClipsPage()
-        case .search:
-            WebPage(controller: store.controller(.search))
-        case .subscriptions:
-            WebPage(controller: store.controller(.subscriptions))
+        case .site(let site):
+            SitePageView(site: site)
         case .settings:
             SettingsView()
                 .contentShape(Rectangle())

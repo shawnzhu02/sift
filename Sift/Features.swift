@@ -60,7 +60,139 @@ struct Features: Codable, Equatable {
     /// Library, history and playlists.
     var ytLibrary = true
 
+    // MARK: Switches added with the apps update (defaults = how Sift behaved before)
+
+    /// "Suggested for you", "More posts from" and similar recommended blocks.
+    var igSuggested = false
+    /// Comments under a post.
+    var igComments = true
+    /// Your saved posts.
+    var igSaved = true
+    /// Instagram's own bottom bar.
+    var igNav = false
+    /// Captions on videos. Off, Sift keeps them switched off.
+    var ytCaptions = false
+    /// YouTube's own bottom bar.
+    var ytNav = false
+
+    // MARK: Apps
+
+    /// Apps switched on or off by hand, by site id. A missing one takes the
+    /// site's default: Instagram and YouTube on, the newer (beta) ones off.
+    var apps: [String: Bool] = [:]
+    /// The order of the app tabs, by site id. Sites not listed come after, in
+    /// their built-in order.
+    var order: [String] = []
+    /// Switches of the table-driven sites, keyed "<site>.<feature>". A missing
+    /// one takes the default from the site's table.
+    var site: [String: Bool] = [:]
+
     static let strict = Features()
+
+    /// True when every switch is at its strict default. Which apps are on,
+    /// and their order, are not switches.
+    var isStrict: Bool {
+        var copy = self
+        copy.apps = [:]
+        copy.order = []
+        return copy == Features()
+    }
+
+    /// The strict switches, keeping which apps are on and their order.
+    var madeStrict: Features {
+        var f = Features()
+        f.apps = apps
+        f.order = order
+        return f
+    }
+
+    // MARK: Apps and their pages
+
+    func isEnabled(_ site: SiteID) -> Bool {
+        apps[site.rawValue] ?? !site.spec.beta
+    }
+
+    mutating func setEnabled(_ site: SiteID, _ on: Bool) {
+        // Only differences from the default are stored.
+        apps[site.rawValue] = on == !site.spec.beta ? nil : on
+    }
+
+    /// Every app, in the user's order.
+    var orderedSites: [SiteID] {
+        var seen = Set<SiteID>()
+        var list: [SiteID] = []
+        for site in order.compactMap(SiteID.init(rawValue:)) + SiteID.allCases where !seen.contains(site) {
+            seen.insert(site)
+            list.append(site)
+        }
+        return list
+    }
+
+    /// The apps that are on, in the user's order. One tab each.
+    var enabledSites: [SiteID] {
+        orderedSites.filter(isEnabled)
+    }
+
+    mutating func moveSites(from source: IndexSet, to destination: Int) {
+        var list = orderedSites
+        let moved = source.sorted().map { list[$0] }
+        let before = source.filter { $0 < destination }.count
+        for index in source.sorted(by: >) { list.remove(at: index) }
+        list.insert(contentsOf: moved, at: destination - before)
+        order = list == SiteID.allCases ? [] : list.map(\.rawValue)
+    }
+
+    /// Whether one switch is on, by the id used in the site tables
+    /// (`SitePage.needs`, `SiteRoute.feature`).
+    func isOn(_ feature: String, _ site: SiteID) -> Bool {
+        switch site {
+        case .instagram:
+            switch feature {
+            case "feed": return igFeed
+            case "reels": return igReels != .off
+            case "stories": return igStories
+            case "profiles": return igProfiles
+            case "posting": return igPosting
+            case "explore": return igExplore
+            case "search": return igSearch
+            case "notifications": return igNotifications
+            case "suggested": return igSuggested
+            case "comments": return igComments
+            case "saved": return igSaved
+            case "nav": return igNav
+            default: return true
+            }
+        case .youtube:
+            switch feature {
+            case "shorts": return ytShorts != .off
+            case "home": return ytHome
+            case "search": return ytSearch
+            case "comments": return ytComments
+            case "upnext": return ytUpNext
+            case "autoplay": return ytAutoplay
+            case "library": return ytLibrary
+            case "captions": return ytCaptions
+            case "nav": return ytNav
+            default: return true
+            }
+        default:
+            return self.site["\(site.rawValue).\(feature)"] ?? site.spec.feature(feature)?.on ?? true
+        }
+    }
+
+    /// Sets a switch of a table-driven site.
+    mutating func set(_ feature: String, _ site: SiteID, _ on: Bool) {
+        let fallback = site.spec.feature(feature)?.on ?? true
+        self.site["\(site.rawValue).\(feature)"] = on == fallback ? nil : on
+    }
+
+    /// The pages in a site's tab right now. Never empty: with every page
+    /// switched off, the site's account page stands in.
+    func pages(for site: SiteID) -> [SitePage] {
+        let spec = site.spec
+        let open = spec.pages.filter { page in page.needs.map { isOn($0, site) } ?? true }
+        return open.isEmpty ? [SitePage("account", "Account", spec.account)] : open
+    }
 
     /// Normal Instagram minus Reels and Explore: the Following feed (which
     /// ends), posting, stories, profiles, search and notifications.
@@ -112,10 +244,24 @@ struct Features: Codable, Equatable {
         ytUpNext = try c.decodeIfPresent(Bool.self, forKey: .ytUpNext) ?? d.ytUpNext
         ytAutoplay = try c.decodeIfPresent(Bool.self, forKey: .ytAutoplay) ?? d.ytAutoplay
         ytLibrary = try c.decodeIfPresent(Bool.self, forKey: .ytLibrary) ?? d.ytLibrary
+        igSuggested = try c.decodeIfPresent(Bool.self, forKey: .igSuggested) ?? d.igSuggested
+        igComments = try c.decodeIfPresent(Bool.self, forKey: .igComments) ?? d.igComments
+        igSaved = try c.decodeIfPresent(Bool.self, forKey: .igSaved) ?? d.igSaved
+        igNav = try c.decodeIfPresent(Bool.self, forKey: .igNav) ?? d.igNav
+        ytCaptions = try c.decodeIfPresent(Bool.self, forKey: .ytCaptions) ?? d.ytCaptions
+        ytNav = try c.decodeIfPresent(Bool.self, forKey: .ytNav) ?? d.ytNav
+        apps = (try? c.decodeIfPresent([String: Bool].self, forKey: .apps)) ?? [:]
+        order = (try? c.decodeIfPresent([String].self, forKey: .order)) ?? []
+        site = (try? c.decodeIfPresent([String: Bool].self, forKey: .site)) ?? [:]
     }
 
+    /// Only Instagram and YouTube have a following-only clip mode.
     func clips(_ site: SiteID) -> ClipMode {
-        site == .instagram ? igReels : ytShorts
+        switch site {
+        case .instagram: return igReels
+        case .youtube: return ytShorts
+        default: return .off
+        }
     }
 
     /// Words for the page's `html[data-sift]` attribute. The CSS and the
@@ -133,6 +279,12 @@ struct Features: Codable, Equatable {
             if !igFeed { f.append("no-feed") }
             if igFeed && igFeedCaughtUp { f.append("feed-caughtup") }
             if igFeed && igFeedMax > 0 { f.append("feed-max-\(igFeedMax)") }
+            if !igStories { f.append("no-stories") }
+            if !igProfiles { f.append("no-profiles") }
+            if !igSuggested { f.append("no-suggested") }
+            if !igComments { f.append("no-comments") }
+            if !igSaved { f.append("no-saved") }
+            if !igNav { f.append("no-nav") }
         case .youtube:
             if ytShorts == .off { f.append("no-shorts") }
             if ytShorts == .following { f.append("clips-following") }
@@ -141,6 +293,14 @@ struct Features: Codable, Equatable {
             if !ytComments { f.append("no-comments") }
             if !ytUpNext { f.append("no-upnext") }
             if !ytAutoplay { f.append("no-autoplay") }
+            if !ytLibrary { f.append("no-library") }
+            if !ytCaptions { f.append("no-captions") }
+            if !ytNav { f.append("no-nav") }
+        default:
+            let spec = site.spec
+            for feature in spec.features + [SiteSpec.nav] where !isOn(feature.id, site) {
+                f.append("no-\(feature.id)")
+            }
         }
         return f
     }
@@ -165,7 +325,8 @@ struct Features: Codable, Equatable {
             }
             parts.append(igStories ? "Stories never jump to someone else's." : "Stories are off.")
             if !igProfiles { parts.append("Profiles are off.") }
-            parts.append("\"Suggested for you\" is always hidden.")
+            if !igSuggested { parts.append("\"Suggested for you\" is hidden.") }
+            if !igComments { parts.append("Comments are hidden.") }
         case .youtube:
             parts.append(ytHome ? "Home recommendations are on." : "Home and trending go to Subscriptions.")
             switch ytShorts {
@@ -176,7 +337,13 @@ struct Features: Codable, Equatable {
             if !ytUpNext { parts.append("Up next and the end screen are hidden.") }
             if !ytAutoplay { parts.append("Autoplay is off.") }
             if !ytComments { parts.append("Comments are hidden.") }
+            if !ytCaptions { parts.append("Captions are kept off.") }
             parts.append("Ads and \"open app\" prompts are always hidden.")
+        default:
+            let spec = site.spec
+            let off = spec.features.filter { !isOn($0.id, site) }.map(\.title)
+            parts.append(off.isEmpty ? "Everything is on." : "Off: " + off.joined(separator: ", ") + ".")
+            parts.append("\"Open app\" prompts are always hidden.")
         }
         return parts.joined(separator: " ")
     }
@@ -210,8 +377,9 @@ final class FeatureStore: ObservableObject {
         }
     }
 
+    /// Every switch back to strict. The apps that are on stay on.
     func reset() {
-        features = .strict
+        features = features.madeStrict
     }
 
     private func save() {

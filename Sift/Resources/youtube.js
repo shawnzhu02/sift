@@ -116,16 +116,16 @@
         });
       }
 
-      if (has('no-autoplay')) {
-        // Autoplay toggle: switch it off once per page.
-        var toggle = document.querySelector(
-          '.ytm-autonav-toggle-button-container button[aria-pressed="true"], ' +
-          '.ytp-autonav-toggle-button[aria-checked="true"]'
-        );
-        if (toggle && !toggle.__siftOff) {
-          toggle.__siftOff = true;
-          toggle.click();
-        }
+      // Autoplay toggle: make YouTube's own switch match Sift's, once per
+      // page. (Turning Sift's switch back on must turn YouTube's back on too.)
+      var want = has('no-autoplay') ? 'true' : 'false';
+      var toggle = document.querySelector(
+        '.ytm-autonav-toggle-button-container button[aria-pressed="' + want + '"], ' +
+        '.ytp-autonav-toggle-button[aria-checked="' + want + '"]'
+      );
+      if (toggle && !toggle.__siftSet) {
+        toggle.__siftSet = true;
+        toggle.click();
       }
     }
   }
@@ -138,9 +138,10 @@
     }
   }, true);
 
-  // Captions off: going fullscreen makes iOS and YouTube switch subtitles on by themselves.
+  // Captions switch off: going fullscreen makes iOS and YouTube switch subtitles on by themselves.
   // Turn every text track off, and press YouTube's CC button back if it's on.
   function captionsOff() {
+    if (!has('no-captions')) return;
     document.querySelectorAll('video').forEach(function (v) {
       try {
         for (var i = 0; i < v.textTracks.length; i++) {

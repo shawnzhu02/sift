@@ -30,24 +30,29 @@ DESCRIPTION = (
     "By default you get only your Instagram DMs and your YouTube Subscriptions. "
     "In Settings you can switch on more, one feature at a time: a following-only "
     "feed, Reels and Shorts from people you follow, profiles, posting, search, "
-    "comments and more. Sign in with your own Instagram and Google accounts; "
+    "comments and more. You can also turn on other apps (Reddit, LinkedIn, X, "
+    "Facebook, TikTok, Threads, Snapchat, Pinterest, Twitch; these are beta), each "
+    "with its own switches. Sign in with your own accounts; "
     "Sift itself has no account and collects nothing."
 )
 
 WHAT_TO_TEST = (
-    "Sign in to Instagram and YouTube, then try the tabs at the bottom. In Settings, "
-    "turn on Reels or Shorts in Following mode, scroll your Subscriptions or "
-    "Following feed once, then open the Clips tab: only clips from people you "
-    "follow should play. Tell us anything that sneaks through (a feed, a Shorts "
-    "row, an ad) or any page that won't load, with a screenshot."
+    "New: one tab per app, with the app's pages in a strip above the page. In "
+    "Settings > Apps you can turn on Reddit, LinkedIn, X, Facebook, TikTok, "
+    "Threads, Snapchat, Pinterest and Twitch (beta) and drag to reorder the tabs. "
+    "Turn on one you use, sign in, and flip its switches. In Settings, Reels or "
+    "Shorts in Following mode should play only clips from people you follow. "
+    "Tell us anything that sneaks through (a feed, a Shorts row, an ad) or any "
+    "page that won't load, with the app's name and a screenshot."
 )
 
 REVIEW_NOTES = (
-    "Sift has no account or server of its own. It shows the Instagram and YouTube "
-    "mobile websites in a web view and hides their recommendation feeds. To look "
+    "Sift has no account or server of its own. It shows the mobile websites of "
+    "Instagram, YouTube and other social apps the user turns on, in a web view, "
+    "and hides their recommendation feeds. To look "
     "around without signing in, tap 'Skip for now' on the first screen and open "
     "Settings, where every feature has its own switch. Signing in uses any "
-    "Instagram or Google account on the sites' own login pages. Sift only filters "
+    "account of the user's own on the sites' own login pages. Sift only filters "
     "pages the user opens; it does not download or redistribute content."
 )
 

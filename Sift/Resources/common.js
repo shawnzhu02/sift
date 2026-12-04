@@ -66,6 +66,60 @@
     if (el && el.style) el.style.setProperty('display', 'none', 'important');
   };
 
+  // Helpers for the site scripts.
+
+  // Hides every element matching `selector` whose own short text is one of
+  // `phrases` (lower case), or starts with one followed by a space. With
+  // `container`, hides the nearest ancestor matching it instead (the whole
+  // post or block). A container that is the page itself, or much taller than
+  // the screen (a whole feed), is left alone and only the label goes.
+  function block(el, container) {
+    var node = container && el.closest(container);
+    if (!node || node.matches('main, body, [role="main"]') || node.querySelector('main, [role="main"]')) return el;
+    return node.getBoundingClientRect().height > window.innerHeight * 3 ? el : node;
+  }
+  window.__siftHideLabeled = function (selector, phrases, container) {
+    document.querySelectorAll(selector).forEach(function (el) {
+      if (el.children.length > 2) return;
+      var t = (el.textContent || '').trim().toLowerCase();
+      if (!t || t.length > 60) return;
+      for (var i = 0; i < phrases.length; i++) {
+        if (t === phrases[i] || t.indexOf(phrases[i] + ' ') === 0) {
+          window.__siftHide(block(el, container));
+          return;
+        }
+      }
+    });
+  };
+
+  // "Open app" buttons and links, on any site.
+  var APP_PROMPTS = ['open app', 'open in app', 'use the app', 'use app', 'get the app', 'get app',
+    'continue in app', 'view in app', 'open the app', 'switch to the app'];
+  window.__siftHideAppPrompts = function () {
+    document.querySelectorAll('a, button, [role="button"]').forEach(function (el) {
+      var t = (el.textContent || '').trim().toLowerCase();
+      if (t && t.length < 24 && APP_PROMPTS.indexOf(t) !== -1) window.__siftHide(el);
+    });
+  };
+
+  // The site's own bar fixed to the bottom of the screen, found from links it
+  // holds. Never a bar with a text box in it (a message composer).
+  window.__siftHideBottomBar = function (linkSelector) {
+    var vh = window.innerHeight;
+    document.querySelectorAll(linkSelector).forEach(function (a) {
+      for (var node = a.parentElement; node && node !== document.body; node = node.parentElement) {
+        var position = getComputedStyle(node).position;
+        if (position !== 'fixed' && position !== 'sticky') continue;
+        var rect = node.getBoundingClientRect();
+        if (rect.bottom >= vh - 2 && rect.height < vh * 0.25 &&
+            !node.querySelector('textarea, [contenteditable="true"], [role="textbox"]')) {
+          window.__siftHide(node);
+        }
+        break;
+      }
+    });
+  };
+
   // Runs fn now and again whenever the page adds content (at most every
   // 400 ms, so typing and scrolling stay smooth).
   window.__siftWatch = function (fn) {

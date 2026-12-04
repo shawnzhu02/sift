@@ -1,0 +1,69 @@
+/* Sift: Pinterest (www.pinterest.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+[data-test-id*="upsell" i],
+[data-test-id="app-upsell"],
+[data-test-id="bannerExploreAppUpsell"],
+a[href*="pinterest.app.link"],
+a[href*="pin.it/app"],
+[data-test-id="fullPageSignupModal"] {
+  display: none !important;
+}
+
+/* More like this switch off: related pins under a pin. */
+html[data-sift~="no-related"] [data-test-id="related-pins"],
+html[data-sift~="no-related"] [data-test-id="relatedPins"],
+html[data-sift~="no-related"] [data-test-id="closeup-related-pins"],
+html[data-sift~="no-related"] [data-test-id="related-pins-title"],
+html[data-sift~="no-related"] [data-test-id="more-like-this"] {
+  display: none !important;
+}
+
+/* Shopping switch off. */
+html[data-sift~="no-shopping"] a[href^="/shopping/"],
+html[data-sift~="no-shopping"] a[href^="/shop/"],
+html[data-sift~="no-shopping"] [data-test-id="shopping-module"],
+html[data-sift~="no-shopping"] [data-test-id="product-price"],
+html[data-sift~="no-shopping"] [data-test-id="shop-the-look"],
+html[data-sift~="no-shopping"] [data-test-id*="shopping" i] {
+  display: none !important;
+}
+
+/* Explore switch off. */
+html[data-sift~="no-explore"] a[href^="/ideas/"],
+html[data-sift~="no-explore"] a[href^="/today/"],
+html[data-sift~="no-explore"] a[href^="/explore/"],
+html[data-sift~="no-explore"] [data-test-id="today-tab"] {
+  display: none !important;
+}
+
+/* Search switch off. */
+html[data-sift~="no-search"] a[href="/search/"],
+html[data-sift~="no-search"] a[href^="/search/"],
+html[data-sift~="no-search"] [data-test-id="search-box-container"],
+html[data-sift~="no-search"] [data-test-id="search-tab"] {
+  display: none !important;
+}
+
+/* Updates and messages switch off. */
+html[data-sift~="no-notifications"] a[href^="/notifications"],
+html[data-sift~="no-notifications"] a[href^="/inbox"],
+html[data-sift~="no-notifications"] a[href^="/messages"],
+html[data-sift~="no-notifications"] [data-test-id="notifications-button"],
+html[data-sift~="no-notifications"] [data-test-id="notifications-tab"] {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off. */
+html[data-sift~="no-nav"] [data-test-id="bottom-nav"],
+html[data-sift~="no-nav"] [data-test-id="footer-nav"],
+html[data-sift~="no-nav"] [data-test-id="mweb-bottom-nav"],
+html[data-sift~="no-nav"] nav[class*="bottom" i] {
+  display: none !important;
+}

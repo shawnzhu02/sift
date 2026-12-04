@@ -1,0 +1,80 @@
+/* Sift: TikTok (www.tiktok.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+a[href*="onelink.me"],
+[data-e2e="open-app"],
+[class*="OpenApp" i],
+[class*="AppBanner" i],
+[class*="DownloadBanner" i],
+[data-e2e="bottom-banner"] {
+  display: none !important;
+}
+
+/* For You switch off: links to the recommended feed. */
+html[data-sift~="no-foryou"] [data-e2e="nav-foryou"],
+html[data-sift~="no-foryou"] a[href="/foryou"],
+html[data-sift~="no-foryou"] a[href="/"][data-e2e] {
+  display: none !important;
+}
+
+/* Following switch off. */
+html[data-sift~="no-following"] [data-e2e="nav-following"],
+html[data-sift~="no-following"] a[href="/following"],
+html[data-sift~="no-following"] [data-e2e="nav-friends"],
+html[data-sift~="no-following"] a[href="/friends"] {
+  display: none !important;
+}
+
+/* Explore switch off. */
+html[data-sift~="no-explore"] [data-e2e="nav-explore"],
+html[data-sift~="no-explore"] a[href="/explore"],
+html[data-sift~="no-explore"] a[href^="/tag/"],
+html[data-sift~="no-explore"] a[href^="/music/"],
+html[data-sift~="no-explore"] [data-e2e="search-common-link"] {
+  display: none !important;
+}
+
+/* Live switch off. */
+html[data-sift~="no-live"] [data-e2e="nav-live"],
+html[data-sift~="no-live"] a[href="/live"],
+html[data-sift~="no-live"] a[href$="/live"] {
+  display: none !important;
+}
+
+/* Search switch off. */
+html[data-sift~="no-search"] [data-e2e="nav-search"],
+html[data-sift~="no-search"] [data-e2e="search-box"],
+html[data-sift~="no-search"] a[href="/search"],
+html[data-sift~="no-search"] form[action="/search"] {
+  display: none !important;
+}
+
+/* Messages switch off. */
+html[data-sift~="no-messages"] [data-e2e="nav-messages"],
+html[data-sift~="no-messages"] a[href="/messages"],
+html[data-sift~="no-messages"] [data-e2e="top-dm-icon"] {
+  display: none !important;
+}
+
+/* Comments switch off. */
+html[data-sift~="no-comments"] [data-e2e="comment-icon"],
+html[data-sift~="no-comments"] [data-e2e="browse-comment"],
+html[data-sift~="no-comments"] [data-e2e="comment-count"],
+html[data-sift~="no-comments"] [class*="CommentListContainer"],
+html[data-sift~="no-comments"] [class*="DivCommentContainer"],
+html[data-sift~="no-comments"] [data-e2e="search-comment-container"] {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off. */
+html[data-sift~="no-nav"] [data-e2e="bottom-nav"],
+html[data-sift~="no-nav"] [class*="BottomNav" i],
+html[data-sift~="no-nav"] [class*="DivBottomContainer"] {
+  display: none !important;
+}

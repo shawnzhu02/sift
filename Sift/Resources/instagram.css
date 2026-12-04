@@ -40,6 +40,29 @@ html[data-sift~="no-search"] a:has(svg[aria-label="Search"]) {
   display: none !important;
 }
 
+/* Stories switch off: the story rings (the tray on the feed, and on profiles). */
+html[data-sift~="no-stories"] a[href^="/stories/"],
+html[data-sift~="no-stories"] [role="button"][aria-label^="Story by"],
+html[data-sift~="no-stories"] button[aria-label^="Story by"],
+html[data-sift~="no-stories"] li:has(> div [aria-label^="Story by"]) {
+  display: none !important;
+}
+
+/* Comments switch off: the comment button and "View all comments" links. */
+html[data-sift~="no-comments"] a[href$="/comments/"],
+html[data-sift~="no-comments"] [role="button"]:has(> svg[aria-label="Comment"]),
+html[data-sift~="no-comments"] button:has(svg[aria-label="Comment"]) {
+  display: none !important;
+}
+
+/* Saved switch off: links to your saved posts. */
+html[data-sift~="no-saved"] a[href$="/saved/"] {
+  display: none !important;
+}
+
+/* Profiles switch off has no CSS: the router sends profile pages back to the
+   inbox, and names in a DM stay readable. */
+
 /* Always hidden: "Get the app" prompts. */
 a[href*="apps.apple.com"],
 a[href*="itunes.apple.com"] {

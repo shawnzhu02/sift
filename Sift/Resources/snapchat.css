@@ -1,0 +1,43 @@
+/* Sift: Snapchat (www.snapchat.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+a[href*="snapchat.com/download"],
+a[href*="snapchat.app.link"],
+[class*="DownloadBanner" i] {
+  display: none !important;
+}
+
+/* Spotlight switch off. */
+html[data-sift~="no-spotlight"] a[href*="/spotlight"],
+html[data-sift~="no-spotlight"] [aria-label="Spotlight"],
+html[data-sift~="no-spotlight"] [title="Spotlight"] {
+  display: none !important;
+}
+
+/* Stories switch off: Stories and Discover. */
+html[data-sift~="no-stories"] a[href*="/discover"],
+html[data-sift~="no-stories"] a[href*="/stories"],
+html[data-sift~="no-stories"] [aria-label="Stories"],
+html[data-sift~="no-stories"] [title="Stories"],
+html[data-sift~="no-stories"] [aria-label="Discover"] {
+  display: none !important;
+}
+
+/* Chat switch off. */
+html[data-sift~="no-chat"] a[href*="/web"],
+html[data-sift~="no-chat"] [aria-label="Chat"],
+html[data-sift~="no-chat"] [title="Chat"] {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off: the top bar of Chat, Stories, Spotlight. */
+html[data-sift~="no-nav"] header nav,
+html[data-sift~="no-nav"] nav[class*="Header" i] {
+  display: none !important;
+}

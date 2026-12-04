@@ -1,8 +1,19 @@
 # Sift
 
-iPhone app that shows only Instagram DMs and YouTube Subscriptions.
-It loads both mobile sites in its own web views. It blocks Home, Explore, Reels and Shorts
-by URL (`Sift/Router.swift`) and hides leftovers with injected CSS/JS (`Sift/Resources/`).
+iPhone app that shows social apps with their feeds filtered out. Out of the box: only Instagram
+DMs and YouTube Subscriptions. In Settings you turn on more apps (Reddit, LinkedIn, X, Facebook,
+TikTok, Threads, Snapchat, Pinterest, Twitch; all marked Beta) and, per app, exactly which parts show.
+
+It loads each site's mobile website in its own web views. It blocks pages by URL
+(`Sift/Router.swift`) and hides leftovers with injected CSS/JS (`Sift/Resources/`).
+
+- One tab per app, in the order set in Settings. Pages inside an app (Instagram's Messages, Feed,
+  Search...) are picked from the strip above the page.
+- Every site is one entry in the table in `Sift/Sites.swift`: its hosts, sign-in, pages, switches
+  and the URLs each switch covers. To add a site: a case in `SiteID`, an entry in the table,
+  `<id>.css` and `<id>.js` in `Sift/Resources`, their names in `FilterUpdates.fileNames`, and tests
+  in `SiftTests/SitesTests.swift`.
+- Instagram and YouTube also have hand-written URL rules (`Router.instagram`, `Router.youtube`).
 
 - Build: GitHub Actions (`.github/workflows/ios.yml`) runs the tests and uploads to TestFlight.
 - Setup: see [SETUP.md](SETUP.md).

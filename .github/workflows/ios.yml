@@ -1,8 +1,10 @@
 name: iOS
 
+# Every branch runs the tests. Only main also builds and uploads to
+# TestFlight (see the testflight job).
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     # Filter-only or docs-only pushes ship over the air (filters.yml),
     # so they don't make a new TestFlight build.
     paths-ignore:

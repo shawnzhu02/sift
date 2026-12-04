@@ -4,10 +4,16 @@
    Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
    only while that switch is off. */
 
-/* Always hidden. */
+/* "Its own menu bar" switch off: YouTube's whole bottom bar (Sift has its own
+   tabs), and the space YouTube keeps free for it. */
+html[data-sift~="no-nav"] ytm-pivot-bar-renderer {
+  display: none !important;
+}
+html[data-sift~="no-nav"] ytm-app {
+  padding-bottom: 0 !important;
+}
 
-/* YouTube's whole bottom bar. Sift has its own tab bar. */
-ytm-pivot-bar-renderer,
+/* Always hidden. */
 
 /* Ads (they're recommendations too) */
 ytm-promoted-sparkles-web-renderer,
@@ -20,11 +26,6 @@ ytm-mealbar-promo-renderer,
 ytm-app-promo-renderer,
 ytm-statement-banner-renderer {
   display: none !important;
-}
-
-/* Space YouTube keeps free for its bottom bar (hidden above). */
-ytm-app {
-  padding-bottom: 0 !important;
 }
 
 /* Shorts switch off: Shorts shelves and tiles in Subscriptions, search and channels. */
@@ -87,11 +88,19 @@ html[data-sift~="no-search"] button[aria-label="Search YouTube"] {
   display: none !important;
 }
 
-/* Captions are never wanted: hide YouTube's caption layer and its CC button. */
-.ytp-caption-window-container,
-.caption-window,
-.ytp-caption-segment,
-button.ytp-subtitles-button,
-.ytp-subtitles-button {
+/* Captions switch off: YouTube's caption layer and its CC button. */
+html[data-sift~="no-captions"] .ytp-caption-window-container,
+html[data-sift~="no-captions"] .caption-window,
+html[data-sift~="no-captions"] .ytp-caption-segment,
+html[data-sift~="no-captions"] button.ytp-subtitles-button,
+html[data-sift~="no-captions"] .ytp-subtitles-button {
+  display: none !important;
+}
+
+/* Library switch off: links to your library and history. */
+html[data-sift~="no-library"] a[href="/feed/library"],
+html[data-sift~="no-library"] a[href="/feed/history"],
+html[data-sift~="no-library"] a[href="/feed/playlists"],
+html[data-sift~="no-library"] a[href="/feed/you"] {
   display: none !important;
 }

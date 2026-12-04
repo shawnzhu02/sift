@@ -1,0 +1,68 @@
+/* Sift: LinkedIn (www.linkedin.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+a[href*="linkedin.com/m/"],
+[class*="app-upsell" i],
+[class*="upsell-banner" i] {
+  display: none !important;
+}
+
+/* Feed switch off: links to the home feed. */
+html[data-sift~="no-feed"] a[href="/feed/"],
+html[data-sift~="no-feed"] a[href="https://www.linkedin.com/feed/"] {
+  display: none !important;
+}
+
+/* Messaging switch off: the messaging button. */
+html[data-sift~="no-messaging"] a[href^="/messaging"],
+html[data-sift~="no-messaging"] a[href^="https://www.linkedin.com/messaging"] {
+  display: none !important;
+}
+
+/* Jobs switch off. */
+html[data-sift~="no-jobs"] a[href^="/jobs"],
+html[data-sift~="no-jobs"] a[href^="https://www.linkedin.com/jobs"] {
+  display: none !important;
+}
+
+/* My Network switch off. */
+html[data-sift~="no-network"] a[href^="/mynetwork"],
+html[data-sift~="no-network"] a[href^="https://www.linkedin.com/mynetwork"] {
+  display: none !important;
+}
+
+/* Notifications switch off. */
+html[data-sift~="no-notifications"] a[href^="/notifications"],
+html[data-sift~="no-notifications"] a[href^="https://www.linkedin.com/notifications"] {
+  display: none !important;
+}
+
+/* Search switch off: the search box. */
+html[data-sift~="no-search"] a[href^="/search"],
+html[data-sift~="no-search"] [class*="search-global-typeahead" i],
+html[data-sift~="no-search"] input[aria-label="Search"] {
+  display: none !important;
+}
+
+/* News and games switch off. */
+html[data-sift~="no-news"] a[href*="/news/"],
+html[data-sift~="no-news"] a[href*="/games/"],
+html[data-sift~="no-news"] a[href^="/video"],
+html[data-sift~="no-news"] a[href*="/pulse/"],
+html[data-sift~="no-news"] [class*="news-module" i] {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off: the bar of Home, Network, Post, Notifications, Jobs. */
+html[data-sift~="no-nav"] nav[class*="mobile-nav" i],
+html[data-sift~="no-nav"] #app-nav,
+html[data-sift~="no-nav"] [class*="bottom-nav" i],
+html[data-sift~="no-nav"] .global-nav__nav {
+  display: none !important;
+}

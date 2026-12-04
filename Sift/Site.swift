@@ -9,18 +9,13 @@ enum Site {
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
         + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
-    static func title(_ site: SiteID) -> String {
-        switch site {
-        case .instagram: return "Messages"
-        case .youtube: return "Subscriptions"
-        }
-    }
+    /// Desktop Safari's, for the few sites that only show "get the app" to phones.
+    static let desktopUserAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+        + "(KHTML, like Gecko) Version/18.5 Safari/605.1.15"
 
-    static func symbol(_ site: SiteID) -> String {
-        switch site {
-        case .instagram: return "bubble.left.and.bubble.right"
-        case .youtube: return "play.rectangle.on.rectangle"
-        }
+    static func userAgent(for site: SiteID) -> String {
+        site.spec.desktop ? desktopUserAgent : userAgent
     }
 
     /// Scripts injected at document start in the main frame: the switches,
@@ -61,7 +56,7 @@ enum Site {
     private static func flagScript(_ flags: [String], role: WebRole) -> String {
         let list = flags.joined(separator: " ")
         let literal = (try? String(data: JSONEncoder().encode(list), encoding: .utf8)) ?? "\"\""
-        let roleLiteral = (try? String(data: JSONEncoder().encode(role.rawValue), encoding: .utf8)) ?? "\"\""
+        let roleLiteral = (try? String(data: JSONEncoder().encode(role.page), encoding: .utf8)) ?? "\"\""
         return """
         (function () {
           var flags = \(literal);

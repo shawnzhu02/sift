@@ -41,7 +41,9 @@ final class FeaturesTests: XCTestCase {
         XCTAssertFalse(f.ytHome)
         XCTAssertFalse(f.ytUpNext)
         XCTAssertFalse(f.ytAutoplay)
-        XCTAssertEqual(SiftTab.visible(f), [.messages, .search, .subscriptions, .settings])
+        XCTAssertEqual(SiftTab.visible(f), [.site(.instagram), .site(.youtube), .settings])
+        XCTAssertEqual(f.pages(for: .instagram).map(\.id), ["messages", "search", "notifications"])
+        XCTAssertEqual(f.pages(for: .youtube).map(\.id), ["subscriptions", "library"])
     }
 
     func testCodableRoundTrip() throws {
@@ -69,10 +71,13 @@ final class FeaturesTests: XCTestCase {
     }
 
     func testTabsFollowSwitches() {
-        XCTAssertEqual(SiftTab.visible(with { $0.igFeed = true }), [.messages, .feed, .search, .subscriptions, .settings])
-        XCTAssertEqual(SiftTab.visible(with { $0.ytShorts = .following }), [.messages, .clips, .search, .subscriptions, .settings])
-        // Search is its own switch: off, the tab goes.
-        XCTAssertEqual(SiftTab.visible(with { $0.igSearch = false }), [.messages, .subscriptions, .settings])
+        // Switches add and remove pages inside an app's tab, never tabs.
+        XCTAssertEqual(with { $0.igFeed = true }.pages(for: .instagram).map(\.id), ["messages", "feed", "search", "notifications"])
+        XCTAssertEqual(with { $0.ytShorts = .following }.pages(for: .youtube).map(\.id), ["subscriptions", "shorts", "library"])
+        XCTAssertEqual(with { $0.igSearch = false; $0.igNotifications = false }.pages(for: .instagram).map(\.id), ["messages"])
+        XCTAssertEqual(with { $0.igExplore = true; $0.igReels = .all }.pages(for: .instagram).map(\.id),
+                       ["messages", "search", "reels", "explore", "notifications"])
+        XCTAssertEqual(SiftTab.visible(with { $0.igFeed = true }), [.site(.instagram), .site(.youtube), .settings])
     }
 
     func testFlags() {
@@ -214,6 +219,57 @@ final class FeaturesTests: XCTestCase {
                        .redirect(Router.watchURL("rec", time: nil)))
         // Channel Shorts tabs stay open so Sift can find your subscriptions' Shorts.
         XCTAssertEqual(yt("https://m.youtube.com/@chan/shorts", f), .allow)
+    }
+
+    // MARK: Switches added with the apps update
+
+    func testNewSwitchesDefaultToOldBehaviour() {
+        let ig = Features.strict.flags(for: .instagram)
+        XCTAssertTrue(ig.contains("no-suggested"))
+        XCTAssertTrue(ig.contains("no-nav"))
+        XCTAssertFalse(ig.contains("no-comments"))
+        XCTAssertFalse(ig.contains("no-stories"))
+        let yt = Features.strict.flags(for: .youtube)
+        XCTAssertTrue(yt.contains("no-captions"))
+        XCTAssertTrue(yt.contains("no-nav"))
+        XCTAssertFalse(yt.contains("no-library"))
+    }
+
+    func testEverySwitchChangesAFlagSoItsPageReloads() {
+        let changes: [(SiteID, (inout Features) -> Void)] = [
+            (.instagram, { $0.igStories = false }), (.instagram, { $0.igProfiles = false }),
+            (.instagram, { $0.igSuggested = true }), (.instagram, { $0.igComments = false }),
+            (.instagram, { $0.igSaved = false }), (.instagram, { $0.igNav = true }),
+            (.instagram, { $0.igExplore = true }), (.instagram, { $0.igNotifications = false }),
+            (.youtube, { $0.ytLibrary = false }), (.youtube, { $0.ytCaptions = true }),
+            (.youtube, { $0.ytNav = true }), (.youtube, { $0.ytAutoplay = true }),
+        ]
+        for (index, (site, change)) in changes.enumerated() {
+            XCTAssertNotEqual(with(change).flags(for: site), Features.strict.flags(for: site), "change \(index)")
+        }
+    }
+
+    func testCommentsAndSavedSwitches() {
+        XCTAssertEqual(ig("https://www.instagram.com/p/AbC/comments/", .strict), .allow)
+        XCTAssertEqual(ig("https://www.instagram.com/p/AbC/comments/", with { $0.igComments = false }),
+                       .redirect(u("https://www.instagram.com/p/AbC/")))
+        XCTAssertEqual(ig("https://www.instagram.com/me/saved/", .strict), .allow)
+        XCTAssertEqual(ig("https://www.instagram.com/me/saved/", with { $0.igSaved = false }), inbox)
+    }
+
+    @MainActor
+    func testBackToStrictKeepsApps() {
+        let defaults = UserDefaults(suiteName: "sift.tests.\(UUID().uuidString)")!
+        let store = FeatureStore(defaults: defaults)
+        store.features.setEnabled(.reddit, true)
+        store.features.set("home", .reddit, true)
+        store.features.igFeed = true
+        XCTAssertFalse(store.features.isStrict)
+        store.reset()
+        XCTAssertTrue(store.features.isStrict)
+        XCTAssertTrue(store.features.isEnabled(.reddit))
+        XCTAssertFalse(store.features.isOn("home", .reddit))
+        XCTAssertFalse(store.features.igFeed)
     }
 
     // MARK: Clip list

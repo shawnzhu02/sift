@@ -1,0 +1,44 @@
+/* Sift: Threads (www.threads.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+[role="dialog"]:has(a[href*="apps.apple.com"]) {
+  display: none !important;
+}
+
+/* For you switch off: the For you tab and links to the recommended feed. */
+html[data-sift~="no-foryou"] a[href="/for_you"],
+html[data-sift~="no-foryou"] a[href="/"][role="tab"] {
+  display: none !important;
+}
+
+/* Following switch off. */
+html[data-sift~="no-following"] a[href="/following"] {
+  display: none !important;
+}
+
+/* Search switch off. */
+html[data-sift~="no-search"] a[href="/search"],
+html[data-sift~="no-search"] a[href^="/search?"] {
+  display: none !important;
+}
+
+/* Activity switch off. */
+html[data-sift~="no-activity"] a[href="/activity"],
+html[data-sift~="no-activity"] a[href^="/activity/"] {
+  display: none !important;
+}
+
+/* Posting switch off: the Create button and the "What's new?" box. */
+html[data-sift~="no-posting"] [role="button"]:has(> svg[aria-label="Create"]),
+html[data-sift~="no-posting"] div:has(> svg[aria-label="Create"])[role="button"],
+html[data-sift~="no-posting"] a:has(svg[aria-label="Create"]),
+html[data-sift~="no-posting"] [aria-label="Empty text field. Type to compose a new post."],
+html[data-sift~="no-posting"] [role="button"]:has(svg[aria-label="Reply"]) {
+  display: none !important;
+}

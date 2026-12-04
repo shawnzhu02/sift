@@ -1,0 +1,71 @@
+/* Sift: X (x.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+#layers [data-testid="sheetDialog"]:has(a[href*="apps.apple.com"]),
+[data-testid="TopNavBar"] a[href*="onelink"] {
+  display: none !important;
+}
+
+/* Explore and trends switch off. */
+html[data-sift~="no-explore"] a[href="/explore"],
+html[data-sift~="no-explore"] [data-testid="trend"],
+html[data-sift~="no-explore"] [aria-label="Timeline: Trending now"],
+html[data-sift~="no-explore"] a[href^="/i/trends"] {
+  display: none !important;
+}
+
+/* Search switch off. */
+html[data-sift~="no-search"] a[href="/search"],
+html[data-sift~="no-search"] [data-testid="SearchBox_Search_Input"],
+html[data-sift~="no-search"] form[role="search"] {
+  display: none !important;
+}
+
+/* Messages switch off. */
+html[data-sift~="no-messages"] a[href="/messages"],
+html[data-sift~="no-messages"] a[href="/i/chat"],
+html[data-sift~="no-messages"] [data-testid="DMDrawer"],
+html[data-sift~="no-messages"] [data-testid="sendDMFromProfile"] {
+  display: none !important;
+}
+
+/* Notifications switch off. */
+html[data-sift~="no-notifications"] a[href="/notifications"] {
+  display: none !important;
+}
+
+/* Posting switch off: the compose button and reply boxes. */
+html[data-sift~="no-posting"] a[href="/compose/post"],
+html[data-sift~="no-posting"] [data-testid="FloatingActionButtons_Tweet_Button"],
+html[data-sift~="no-posting"] [data-testid="SideNav_NewTweet_Button"],
+html[data-sift~="no-posting"] [data-testid="inline_reply_offscreen"],
+html[data-sift~="no-posting"] [data-testid="reply"] {
+  display: none !important;
+}
+
+/* Communities and Spaces switch off. */
+html[data-sift~="no-communities"] a[href$="/communities"],
+html[data-sift~="no-communities"] a[href^="/i/communities"],
+html[data-sift~="no-communities"] a[href^="/i/spaces"],
+html[data-sift~="no-communities"] [data-testid="placementTracking"]:has(a[href^="/i/spaces"]),
+html[data-sift~="no-communities"] a[href$="/lists"] {
+  display: none !important;
+}
+
+/* Who to follow and ads switch off: promoted posts (the label check in x.js hides the rest). */
+html[data-sift~="no-suggested"] [data-testid="cellInnerDiv"]:has([data-testid="placementTracking"] [data-testid="tweet"]),
+html[data-sift~="no-suggested"] aside[aria-label="Who to follow"],
+html[data-sift~="no-suggested"] [data-testid="cellInnerDiv"]:has(> div > div > [data-testid="UserCell"]) {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off: the bottom bar. */
+html[data-sift~="no-nav"] [data-testid="BottomBar"] {
+  display: none !important;
+}

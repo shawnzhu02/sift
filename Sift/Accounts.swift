@@ -1,12 +1,11 @@
 import SwiftUI
 import WebKit
 
-/// Tracks whether Instagram and YouTube are signed in, by watching the
-/// shared cookie store both web views use.
+/// Tracks which sites are signed in, by watching the shared cookie store
+/// every web view uses. Each site's table names its "signed in" cookie.
 @MainActor
 final class AccountStatus: NSObject, ObservableObject {
-    @Published private(set) var instagram = false
-    @Published private(set) var youtube = false
+    @Published private(set) var connected: Set<SiteID> = []
     /// Set when a site becomes connected, for a short toast.
     @Published var justConnected: SiteID?
 
@@ -20,10 +19,12 @@ final class AccountStatus: NSObject, ObservableObject {
     }
 
     func isConnected(_ site: SiteID) -> Bool {
-        site == .instagram ? instagram : youtube
+        connected.contains(site)
     }
 
-    var allConnected: Bool { instagram && youtube }
+    func allConnected(_ sites: [SiteID]) -> Bool {
+        sites.allSatisfy { connected.contains($0) }
+    }
 
     func refresh() {
         cookies.getAllCookies { [weak self] all in
@@ -32,25 +33,24 @@ final class AccountStatus: NSObject, ObservableObject {
     }
 
     private func update(_ all: [HTTPCookie]) {
-        let now = Date()
-        func has(_ domain: String, _ names: Set<String>) -> Bool {
-            all.contains { c in
-                let d = c.domain.lowercased()
-                let live = c.expiresDate.map { $0 > now } ?? true
-                return live && names.contains(c.name) && (d == domain || d.hasSuffix("." + domain))
-            }
-        }
-        let ig = has("instagram.com", ["sessionid"])
-        let yt = has("youtube.com", ["LOGIN_INFO", "SID", "__Secure-3PSID"])
-
+        let found = Set(SiteID.allCases.filter { Self.signedIn($0.spec, all, now: Date()) })
         // Only celebrate changes after the first read (not on app launch).
-        if loaded {
-            if ig && !instagram { justConnected = .instagram }
-            if yt && !youtube { justConnected = .youtube }
+        if loaded, let new = SiteID.allCases.first(where: { found.contains($0) && !connected.contains($0) }) {
+            justConnected = new
         }
         loaded = true
-        instagram = ig
-        youtube = yt
+        if found != connected { connected = found }
+    }
+
+    /// True when a live cookie the site's table names is in the store.
+    static func signedIn(_ spec: SiteSpec, _ all: [HTTPCookie], now: Date) -> Bool {
+        all.contains { c in
+            let d = c.domain.lowercased()
+            let live = c.expiresDate.map { $0 > now } ?? true
+            guard live, spec.cookies.contains(c.name) else { return false }
+            if let value = spec.cookieValue, c.value != value { return false }
+            return spec.cookieDomains.contains { d == $0 || d.hasSuffix("." + $0) }
+        }
     }
 }
 
@@ -60,11 +60,13 @@ extension AccountStatus: WKHTTPCookieStoreObserver {
     }
 }
 
-/// First-run screen: connect both accounts and learn the swipe.
+/// First-run screen: connect the accounts of the apps that are on and learn the swipe.
 struct ConnectView: View {
     @EnvironmentObject private var store: WebStore
     @EnvironmentObject private var accounts: AccountStatus
     var dismiss: () -> Void
+
+    private var sites: [SiteID] { store.features.features.enabledSites }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -81,15 +83,16 @@ struct ConnectView: View {
             }
 
             VStack(spacing: 12) {
-                ConnectCard(site: .instagram) { connect(.instagram) }
-                ConnectCard(site: .youtube) { connect(.youtube) }
+                ForEach(sites) { site in
+                    ConnectCard(site: site) { connect(site) }
+                }
             }
 
             VStack(alignment: .leading, spacing: 14) {
                 Tip(symbol: "key.fill",
                     text: "Tap the password box, then **Passwords** above the keyboard. Face ID fills in your saved password.")
                 Tip(symbol: "hand.draw.fill",
-                    text: "Use the tabs at the bottom (or swipe left and right) to switch pages. Turn on more, like Reels from people you follow, in **Settings**.")
+                    text: "Use the tabs at the bottom (or swipe left and right) to switch pages. Turn on more apps, and more of each app, in **Settings**.")
                 Tip(symbol: "checkmark.shield.fill",
                     text: "You log in once. Sift remembers you.")
             }
@@ -100,7 +103,7 @@ struct ConnectView: View {
             Spacer()
 
             Button(action: dismiss) {
-                Text(accounts.allConnected ? "Done" : "Skip for now")
+                Text(accounts.allConnected(sites) ? "Done" : "Skip for now")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
@@ -128,7 +131,7 @@ struct ConnectCard: View {
         HStack(spacing: 14) {
             SiteBadge(site: site)
             VStack(alignment: .leading, spacing: 2) {
-                Text(site == .instagram ? "Instagram" : "YouTube").font(.headline)
+                Text(site.spec.name).font(.headline)
                 Text(accounts.isConnected(site) ? "Connected" : "Not connected")
                     .font(.subheadline)
                     .foregroundStyle(accounts.isConnected(site) ? AnyShapeStyle(Color.green) : AnyShapeStyle(.secondary))
@@ -154,14 +157,23 @@ struct SiteBadge: View {
     let site: SiteID
     var size: CGFloat = 40
 
+    /// The site's color from its table: flat for one, a gradient for more.
+    private var fill: AnyShapeStyle {
+        let colors = site.spec.colors.map { hex in
+            Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+        }
+        if colors.count > 1 {
+            return AnyShapeStyle(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        return AnyShapeStyle(colors.first ?? .gray)
+    }
+
     var body: some View {
         RoundedRectangle(cornerRadius: size / 4, style: .continuous)
-            .fill(site == .instagram
-                  ? AnyShapeStyle(LinearGradient(colors: [.purple, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing))
-                  : AnyShapeStyle(Color.red))
+            .fill(fill)
             .frame(width: size, height: size)
             .overlay(
-                Image(systemName: site == .instagram ? "bubble.left.and.bubble.right.fill" : "play.fill")
+                Image(systemName: site.spec.symbol)
                     .font(.system(size: size * 0.45, weight: .semibold))
                     .foregroundStyle(.white)
             )

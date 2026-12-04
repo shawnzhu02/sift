@@ -1,5 +1,4 @@
-// Sift: swipe left or right on the page to switch between Messages,
-// Subscriptions and Settings. Only clear horizontal flicks count, and never
+// Sift: swipe left or right on the page to move to the next page or app. Only clear horizontal flicks count, and never
 // ones that start on something that already uses horizontal gestures.
 (function (root) {
   var MIN_DX = 70;        // px the finger must travel sideways
@@ -7,8 +6,12 @@
   var MAX_MS = 600;       // slower drags are scrolling or reading, not a flick
   var EDGE = 24;          // px at each screen edge left to WebKit's back/forward swipe
 
-  // Pages where horizontal gestures belong to the page (stories, single reels).
-  var PAGE_GESTURE_PATHS = [/^\/stories\//, /^\/reels?\//, /^\/[^/]+\/reels?\//];
+  // Pages where horizontal gestures belong to the page: stories and single
+  // short videos (Instagram, Facebook, TikTok, Snapchat).
+  var PAGE_GESTURE_PATHS = [
+    /^\/stories\//, /^\/reels?\//, /^\/[^/]+\/reels?\//,
+    /^\/@[^/]+\/(video|photo)\//, /^\/spotlight(\/|$)/,
+  ];
 
   // Pure decision, so it can be tested without a browser.
   // Returns 'next', 'prev' or null.

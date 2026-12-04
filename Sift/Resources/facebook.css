@@ -1,0 +1,82 @@
+/* Sift: Facebook (m.facebook.com) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+a[href*="fb.me/"][href*="app"],
+[data-sigil*="app-upsell" i],
+[id*="mobile_app_banner" i],
+[data-testid*="app_banner" i] {
+  display: none !important;
+}
+
+/* Reels switch off: links to reels. */
+html[data-sift~="no-reels"] a[href^="/reel/"],
+html[data-sift~="no-reels"] a[href*="/reel/?"],
+html[data-sift~="no-reels"] a[href^="/reels/"],
+html[data-sift~="no-reels"] [aria-label="Reels"] {
+  display: none !important;
+}
+
+/* Stories switch off: the stories row. */
+html[data-sift~="no-stories"] a[href^="/stories/"],
+html[data-sift~="no-stories"] [aria-label="Stories"],
+html[data-sift~="no-stories"] [data-sigil*="story-tray" i],
+html[data-sift~="no-stories"] [data-pagelet="Stories"] {
+  display: none !important;
+}
+
+/* Video switch off. */
+html[data-sift~="no-watch"] a[href^="/watch"],
+html[data-sift~="no-watch"] a[href*="/watch/?"],
+html[data-sift~="no-watch"] [aria-label="Video"][role="link"],
+html[data-sift~="no-watch"] [aria-label="Video"][role="tab"] {
+  display: none !important;
+}
+
+/* Marketplace switch off. */
+html[data-sift~="no-marketplace"] a[href^="/marketplace"],
+html[data-sift~="no-marketplace"] [aria-label="Marketplace"][role="link"],
+html[data-sift~="no-marketplace"] [aria-label="Marketplace"][role="tab"] {
+  display: none !important;
+}
+
+/* Groups switch off. */
+html[data-sift~="no-groups"] a[href^="/groups"],
+html[data-sift~="no-groups"] [aria-label="Groups"][role="link"],
+html[data-sift~="no-groups"] [aria-label="Groups"][role="tab"] {
+  display: none !important;
+}
+
+/* Messages switch off. */
+html[data-sift~="no-messages"] a[href^="/messages"],
+html[data-sift~="no-messages"] a[href*="messenger.com"],
+html[data-sift~="no-messages"] [aria-label="Messenger"],
+html[data-sift~="no-messages"] [aria-label="Messaging"] {
+  display: none !important;
+}
+
+/* Notifications switch off. */
+html[data-sift~="no-notifications"] a[href^="/notifications"],
+html[data-sift~="no-notifications"] [aria-label^="Notifications"][role="link"],
+html[data-sift~="no-notifications"] [aria-label^="Notifications"][role="tab"] {
+  display: none !important;
+}
+
+/* Search switch off. */
+html[data-sift~="no-search"] a[href^="/search"],
+html[data-sift~="no-search"] [aria-label="Search"][role="button"],
+html[data-sift~="no-search"] [aria-label="Search Facebook"] {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off: the row of Home, Friends, Video, Marketplace, Notifications, Menu. */
+html[data-sift~="no-nav"] [role="tablist"]:has([aria-label*="Marketplace"]),
+html[data-sift~="no-nav"] [role="tablist"]:has([aria-label*="Notifications"]),
+html[data-sift~="no-nav"] #bookmarks_jewel {
+  display: none !important;
+}

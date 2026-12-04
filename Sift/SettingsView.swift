@@ -27,11 +27,13 @@ struct SettingsView: View {
                 .listRowBackground(Color.clear)
             }
 
+            appsSection
+
             Section("Accounts") {
-                ForEach(SiteID.allCases) { site in
+                ForEach(featureStore.features.enabledSites) { site in
                     HStack(spacing: 12) {
                         SiteBadge(site: site, size: 30)
-                        Text(site == .instagram ? "Instagram" : "YouTube")
+                        Text(site.spec.name)
                         Spacer()
                         if accounts.isConnected(site) {
                             Label("Connected", systemImage: "checkmark.circle.fill")
@@ -47,14 +49,22 @@ struct SettingsView: View {
                 }
             }
 
-            presetsSection
-            instagramSection
-            youtubeSection
+            if featureStore.features.isEnabled(.instagram) {
+                presetsSection
+                instagramSection
+            }
+            if featureStore.features.isEnabled(.youtube) {
+                youtubeSection
+            }
+            ForEach(featureStore.features.enabledSites.filter { !$0.spec.features.isEmpty }) { site in
+                siteSection(site)
+            }
 
             Section {
                 DisclosureGroup {
-                    summaryRow("Instagram", featureStore.features.blockedSummary(for: .instagram))
-                    summaryRow("YouTube", featureStore.features.blockedSummary(for: .youtube))
+                    ForEach(featureStore.features.enabledSites) { site in
+                        summaryRow(site.spec.name, featureStore.features.blockedSummary(for: site))
+                    }
                 } label: {
                     Label("What Sift blocks right now", systemImage: "hand.raised")
                 }
@@ -63,9 +73,9 @@ struct SettingsView: View {
                 } label: {
                     Label("Back to strict", systemImage: "arrow.counterclockwise")
                 }
-                .disabled(featureStore.features == .strict)
+                .disabled(featureStore.features.isStrict)
             } footer: {
-                Text("Strict is DMs and Subscriptions only: no feeds, no Reels or Shorts.")
+                Text("Strict is DMs and Subscriptions only: no feeds, no Reels or Shorts. The apps you turned on stay on.")
             }
 
             Section("Native apps") {
@@ -73,7 +83,7 @@ struct SettingsView: View {
                 ShieldSection()
                 #else
                 Label {
-                    Text("Delete the Instagram and YouTube apps, or give them a 1 minute Screen Time limit with a passcode someone else knows. Sift will block them itself once Apple approves Screen Time access.")
+                    Text("Delete the apps themselves, or give them a 1 minute Screen Time limit with a passcode someone else knows. Sift will block them itself once Apple approves Screen Time access.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } icon: {
@@ -99,7 +109,7 @@ struct SettingsView: View {
         }
         .listStyle(.insetGrouped)
         .confirmationDialog(
-            "Sign out of Instagram and YouTube?",
+            "Sign out of every app?",
             isPresented: $confirmSignOut,
             titleVisibility: .visible
         ) {
@@ -111,6 +121,56 @@ struct SettingsView: View {
             titleVisibility: .visible
         ) {
             Button("Back to strict", role: .destructive) { featureStore.reset() }
+        }
+    }
+
+    // MARK: - Apps
+
+    private var appsSection: some View {
+        Section {
+            ForEach(featureStore.features.orderedSites) { site in
+                Toggle(isOn: Binding(
+                    get: { featureStore.features.isEnabled(site) },
+                    set: { featureStore.features.setEnabled(site, $0) }
+                )) {
+                    HStack(spacing: 12) {
+                        SiteBadge(site: site, size: 30)
+                        Text(site.spec.name)
+                        if site.spec.beta {
+                            Text("Beta")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .foregroundStyle(.secondary)
+                                .background(Color.primary.opacity(0.08), in: Capsule())
+                        }
+                    }
+                }
+            }
+            .onMove { featureStore.features.moveSites(from: $0, to: $1) }
+        } header: {
+            Text("Apps")
+        } footer: {
+            Text("Each app that is on gets a tab, in this order. Hold a row and drag to reorder. Beta apps are new: their filters may miss things, and get fixed without an app update.")
+        }
+    }
+
+    // MARK: - Apps drawn from their table
+
+    private func siteSection(_ site: SiteID) -> some View {
+        let spec = site.spec
+        return Section {
+            ForEach(spec.features + [SiteSpec.nav], id: \.id) { feature in
+                SwitchRow(feature.title, feature.symbol, feature.detail, Binding(
+                    get: { featureStore.features.isOn(feature.id, site) },
+                    set: { featureStore.features.set(feature.id, site, $0) }
+                ))
+            }
+            shortcut("\(spec.name) settings", "gearshape", spec.account, site)
+        } header: {
+            Text(spec.name)
+        } footer: {
+            Text(spec.note)
         }
     }
 
@@ -150,7 +210,7 @@ struct SettingsView: View {
                 mode: f.igReels,
                 detail: clipDetail(featureStore.features.igReels, who: "people you follow")
             )
-            SwitchRow("Feed", "square.grid.2x2", "Home, showing only people you follow. Adds a Feed tab.", f.igFeed)
+            SwitchRow("Feed", "square.grid.2x2", "Home, showing only people you follow. Adds a Feed page.", f.igFeed)
             if featureStore.features.igFeed {
                 SwitchRow("Stop when caught up", "checkmark.circle", "The feed ends at posts you have already seen, or older than 3 days.", f.igFeedCaughtUp)
                 Picker(selection: f.igFeedMax) {
@@ -163,9 +223,13 @@ struct SettingsView: View {
             SwitchRow("Posting", "plus.app", "Make posts. The Feed tab keeps Instagram's own Create button.", f.igPosting)
             SwitchRow("Profiles", "person.crop.circle", "Open people's profile pages.", f.igProfiles)
             SwitchRow("Stories", "circle.dashed", "One person's stories at a time, never on to someone else's.", f.igStories)
-            SwitchRow("Search", "magnifyingglass", "Search for people.", f.igSearch)
-            SwitchRow("Notifications", "heart", "Likes, follows and comments on your posts.", f.igNotifications)
-            SwitchRow("Explore", "safari", "The recommended Explore grid.", f.igExplore)
+            SwitchRow("Search", "magnifyingglass", "Search for people. Adds a Search page.", f.igSearch)
+            SwitchRow("Notifications", "heart", "Likes, follows and comments on your posts. Adds an Activity page.", f.igNotifications)
+            SwitchRow("Explore", "safari", "The recommended Explore grid. Adds an Explore page.", f.igExplore)
+            SwitchRow("Suggested posts", "sparkles", "\"Suggested for you\" and \"More posts from\" blocks.", f.igSuggested)
+            SwitchRow("Comments", "text.bubble", "Comments under a post.", f.igComments)
+            SwitchRow("Saved", "bookmark", "Your saved posts.", f.igSaved)
+            SwitchRow(SiteSpec.nav.title, SiteSpec.nav.symbol, SiteSpec.nav.detail, f.igNav)
             shortcut("Instagram settings", "gearshape", "https://www.instagram.com/accounts/edit/", .instagram)
         } header: {
             Text("Instagram")
@@ -186,12 +250,13 @@ struct SettingsView: View {
             )
             SwitchRow("Search", "magnifyingglass", "Search for videos and channels.", f.ytSearch)
             SwitchRow("Comments", "text.bubble", "Comments under videos.", f.ytComments)
-            SwitchRow("Library", "books.vertical", "Your history, playlists and Watch later.", f.ytLibrary)
+            SwitchRow("Library", "books.vertical", "Your history, playlists and Watch later. Adds a Library page.", f.ytLibrary)
             SwitchRow("Up next", "list.bullet.below.rectangle", "Related videos under a video and the end screen.", f.ytUpNext)
             SwitchRow("Autoplay", "play.circle", "Start the next video when one ends.", f.ytAutoplay)
-            SwitchRow("Home", "house", "YouTube's recommended Home feed and trending.", f.ytHome)
+            SwitchRow("Home", "house", "YouTube's recommended Home feed and trending. Adds a Home page.", f.ytHome)
+            SwitchRow("Captions", "captions.bubble", "Subtitles on videos. Off, Sift keeps them switched off.", f.ytCaptions)
+            SwitchRow(SiteSpec.nav.title, SiteSpec.nav.symbol, SiteSpec.nav.detail, f.ytNav)
             if featureStore.features.ytLibrary {
-                shortcut("Library", "books.vertical", "https://m.youtube.com/feed/library", .youtube)
                 shortcut("History", "clock.arrow.circlepath", "https://m.youtube.com/feed/history", .youtube)
             }
             shortcut("Google account", "person.crop.circle", "https://myaccount.google.com/", .youtube)
@@ -205,8 +270,8 @@ struct SettingsView: View {
     private func clipDetail(_ mode: ClipMode, who: String) -> String {
         switch mode {
         case .off: return "Only ones sent to you in a DM or a link, one at a time."
-        case .following: return "Only from \(who). Swiping stops after the last one. Adds a Clips tab."
-        case .all: return "Everything, including recommendations. Adds a Clips tab."
+        case .following: return "Only from \(who). Swiping stops after the last one. Adds a page for them."
+        case .all: return "Everything, including recommendations. Adds a page for them."
         }
     }
 

@@ -155,7 +155,7 @@
   }
 
   function limitFeed() {
-    if (window.__siftRole !== 'feed') return;
+    // Any page showing the Following feed, not only the Feed page.
     if (location.pathname !== '/' || !/[?&]variant=following/.test(location.search)) return;
     var caughtUp = has('feed-caughtup');
     var max = window.__siftValue ? window.__siftValue('feed-max-') : 0;
@@ -184,7 +184,9 @@
   }
 
   function sweep() {
-    if (!has('keep-nav')) hideBottomNav();
+    // "Its own menu bar" switch off. The Feed page keeps the bar while
+    // posting is on (keep-nav), because Create lives there.
+    if (has('no-nav') && !has('keep-nav')) hideBottomNav();
     collectClips();
     limitFeed();
 
@@ -200,11 +202,13 @@
       });
     }
 
-    // "Suggested for you" and similar recommendation blocks.
-    document.querySelectorAll('h2, h3, h4, span, div[role="heading"]').forEach(function (el) {
-      if (el.children.length > 2) return;
-      if (headingBlocked(el.textContent)) hide(sectionFor(el));
-    });
+    // Suggested posts switch off: "Suggested for you" and similar blocks.
+    if (has('no-suggested')) {
+      document.querySelectorAll('h2, h3, h4, span, div[role="heading"]').forEach(function (el) {
+        if (el.children.length > 2) return;
+        if (headingBlocked(el.textContent)) hide(sectionFor(el));
+      });
+    }
 
     // "Open app" / "Use the app" banners and buttons.
     document.querySelectorAll('a, button').forEach(function (el) {

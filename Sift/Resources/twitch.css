@@ -1,0 +1,67 @@
+/* Sift: Twitch (m.twitch.tv) filters. Beta: written from the site's markup
+   without a full check on a phone, so expect misses. Each block says what it
+   hides, so a fix is a one-line edit, and fixes ship without an app update.
+   Blocks under html[data-sift~="no-..."] follow a Settings switch: they hide
+   only while that switch is off. */
+
+/* Always hidden: "Get the app" prompts. */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+[data-a-target="open-in-app-button"],
+a[href*="twitch.app.link"],
+a[href*="app.adjust.com"],
+[class*="open-in-app" i],
+[class*="app-upsell" i] {
+  display: none !important;
+}
+
+/* Chat switch off: the chat next to a stream. */
+html[data-sift~="no-chat"] [data-a-target="chat-scroller"],
+html[data-sift~="no-chat"] [data-test-selector="chat-room-component-layout"],
+html[data-sift~="no-chat"] section[class*="chat-room" i],
+html[data-sift~="no-chat"] .chat-room,
+html[data-sift~="no-chat"] [class*="chat-shell" i],
+html[data-sift~="no-chat"] [data-a-target="chat-input"] {
+  display: none !important;
+}
+
+/* Clips switch off. */
+html[data-sift~="no-clips"] a[href$="/clips"],
+html[data-sift~="no-clips"] a[href*="/clip/"],
+html[data-sift~="no-clips"] a[href*="clips.twitch.tv"],
+html[data-sift~="no-clips"] a[href*="/clips?"] {
+  display: none !important;
+}
+
+/* Browse switch off. */
+html[data-sift~="no-browse"] a[href="/directory"],
+html[data-sift~="no-browse"] a[href^="/directory/category"],
+html[data-sift~="no-browse"] a[href^="/directory/all"] {
+  display: none !important;
+}
+
+/* Home switch off: the Home button. */
+html[data-sift~="no-home"] a[href="/"][data-a-target],
+html[data-sift~="no-home"] a[href="/home"] {
+  display: none !important;
+}
+
+/* Following switch off. */
+html[data-sift~="no-following"] a[href="/directory/following"],
+html[data-sift~="no-following"] a[href^="/directory/following/"] {
+  display: none !important;
+}
+
+/* Search switch off. */
+html[data-sift~="no-search"] a[href="/search"],
+html[data-sift~="no-search"] a[href^="/search?"],
+html[data-sift~="no-search"] [data-a-target="tw-input"][type="search"] {
+  display: none !important;
+}
+
+/* "Its own menu bar" switch off. */
+html[data-sift~="no-nav"] nav[class*="mobile-nav" i],
+html[data-sift~="no-nav"] [data-a-target="mobile-bottom-nav"],
+html[data-sift~="no-nav"] [class*="bottom-nav" i] {
+  display: none !important;
+}

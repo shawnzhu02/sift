@@ -2,86 +2,67 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// The app's tabs, in tab-bar order. Feed and Clips show only when their
-/// switches are on.
-enum SiftTab: Int, CaseIterable, Identifiable {
-    case messages
-    case feed
-    case clips
-    case search
-    case subscriptions
+/// The bottom bar's tabs: one per app that is on, in the user's order, then Settings.
+enum SiftTab: Hashable, Identifiable {
+    case site(SiteID)
     case settings
 
-    var id: Int { rawValue }
+    var id: String {
+        switch self {
+        case .site(let site): return site.rawValue
+        case .settings: return "settings"
+        }
+    }
 
     var title: String {
         switch self {
-        case .messages: return "Messages"
-        case .feed: return "Feed"
-        case .clips: return "Clips"
-        case .search: return "Search"
-        case .subscriptions: return "Subscriptions"
+        case .site(let site): return site.spec.name
         case .settings: return "Settings"
         }
     }
 
     var symbol: String {
         switch self {
-        case .messages: return "bubble.left.and.bubble.right.fill"
-        case .feed: return "square.grid.2x2.fill"
-        case .clips: return "play.square.stack.fill"
-        case .search: return "magnifyingglass"
-        case .subscriptions: return "play.rectangle.on.rectangle.fill"
+        case .site(let site): return site.spec.symbol
         case .settings: return "gearshape.fill"
         }
     }
 
     static func visible(_ f: Features) -> [SiftTab] {
-        allCases.filter { tab in
-            switch tab {
-            case .feed: return f.igFeed
-            case .search: return f.igSearch
-            case .clips: return f.igReels != .off || f.ytShorts != .off
-            default: return true
-            }
-        }
-    }
-
-    /// The tab a site's links open in.
-    static func home(for site: SiteID) -> SiftTab {
-        site == .instagram ? .messages : .subscriptions
+        f.enabledSites.map(SiftTab.site) + [.settings]
     }
 }
 
-/// One web view's job. Each has its own web view; they share one cookie
-/// store, so you sign in once per site.
-enum WebRole: String, CaseIterable {
-    case messages
-    case feed
-    case search
-    case reels
-    case subscriptions
-    case shorts
+/// One web view's job: one page of one site (Instagram's Messages, YouTube's
+/// Shorts). Each has its own web view; they share one cookie store, so you
+/// sign in once per site.
+struct WebRole: Hashable {
+    let site: SiteID
+    /// A `SitePage.id` from the site's table.
+    let page: String
 
-    var site: SiteID {
-        switch self {
-        case .messages, .feed, .search, .reels: return .instagram
-        case .subscriptions, .shorts: return .youtube
-        }
+    init(_ site: SiteID, _ page: String) {
+        self.site = site
+        self.page = page
     }
 
-    static func home(for site: SiteID) -> WebRole {
-        site == .instagram ? .messages : .subscriptions
-    }
+    static let messages = WebRole(.instagram, "messages")
+    static let feed = WebRole(.instagram, "feed")
+    static let reels = WebRole(.instagram, "reels")
+    static let subscriptions = WebRole(.youtube, "subscriptions")
+    static let shorts = WebRole(.youtube, "shorts")
 }
 
-/// Owns every web view (so they survive tab switches), the switches, the
-/// following-only clip lists and the current tab.
+/// Owns the web views (so they survive tab switches), the switches, the
+/// following-only clip lists, the current tab and each app's current page.
 @MainActor
 final class WebStore: ObservableObject {
-    @Published var tab: SiftTab = .messages
-    /// Which site the Clips tab shows.
-    @Published var clipSite: SiteID = .youtube
+    @Published var tab: SiftTab = .site(.instagram)
+    /// The page each app's tab is on. A site not listed is on its first page.
+    @Published private(set) var page: [SiteID: String] = [:]
+    /// Pages that have been opened. A web view is made the first time its
+    /// page is shown, not at launch.
+    @Published private(set) var opened: Set<WebRole> = []
     /// A short note shown over the page (for example, the end of your clips).
     @Published var note: String?
     /// Set when new filters arrived this session; Settings re-reads its status.
@@ -90,89 +71,157 @@ final class WebStore: ObservableObject {
     let features: FeatureStore
     let clips: ClipAllowlist
     private(set) var controllers: [WebRole: WebController] = [:]
+    /// Opened pages, least recently shown first.
+    private var recent: [WebRole] = []
     private var hideNote: Task<Void, Never>?
+    private var memoryObserver: NSObjectProtocol?
+
+    /// How many pages stay loaded after a memory warning.
+    static let keptOnMemoryWarning = 2
 
     init() {
         let features = FeatureStore()
         self.features = features
         self.clips = ClipAllowlist()
-        for role in WebRole.allCases {
-            let controller = WebController(role: role, features: features.features)
-            controller.store = self
-            controllers[role] = controller
+        if let first = features.features.enabledSites.first {
+            tab = .site(first)
+        } else {
+            tab = .settings
         }
-        clipSite = Self.defaultClipSite(features.features)
         features.onChange = { [weak self] old, new in self?.featuresChanged(from: old, to: new) }
+        memoryObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.trim() }
+        }
+        touchCurrent()
     }
 
     var visibleTabs: [SiftTab] { SiftTab.visible(features.features) }
 
+    // MARK: Pages
+
+    func pages(for site: SiteID) -> [SitePage] {
+        features.features.pages(for: site)
+    }
+
+    /// The page a site's tab is on: the one last picked if it still exists,
+    /// otherwise the site's first page.
+    func currentPage(_ site: SiteID) -> SitePage {
+        let pages = pages(for: site)
+        return pages.first { $0.id == page[site] } ?? pages[0]
+    }
+
+    func role(for site: SiteID) -> WebRole {
+        WebRole(site, currentPage(site).id)
+    }
+
+    /// The page on screen, if the current tab is an app.
+    var currentRole: WebRole? {
+        if case .site(let site) = tab { return role(for: site) }
+        return nil
+    }
+
+    /// The web view for a page, made on first use.
     func controller(_ role: WebRole) -> WebController {
-        controllers[role]!
+        if let existing = controllers[role] { return existing }
+        let controller = WebController(role: role, features: features.features)
+        controller.store = self
+        controllers[role] = controller
+        return controller
+    }
+
+    /// Marks the page on screen as opened and most recently used.
+    private func touchCurrent() {
+        guard let role = currentRole else { return }
+        recent.removeAll { $0 == role }
+        recent.append(role)
+        if !opened.contains(role) { opened.insert(role) }
+    }
+
+    /// Drops a page's web view. It loads again the next time it is shown.
+    private func close(_ role: WebRole) {
+        controllers[role] = nil
+        recent.removeAll { $0 == role }
+        opened.remove(role)
+    }
+
+    /// Memory is short: keep only the most recently shown pages.
+    private func trim() {
+        let keep = Set(recent.suffix(Self.keptOnMemoryWarning))
+        for role in Array(controllers.keys) where !keep.contains(role) { close(role) }
     }
 
     func policy(for site: SiteID) -> RoutePolicy {
         RoutePolicy(features: features.features, clips: clips.list(site))
     }
 
-    /// The web view the Clips tab shows now.
-    var clipRole: WebRole { clipSite == .instagram ? .reels : .shorts }
-
     /// Where a role's page starts.
     func start(for role: WebRole) -> URL {
-        switch role {
-        case .messages: return Router.instagramInbox
-        case .feed: return Router.instagramFollowing
-        case .search: return Router.instagramSearch
-        case .subscriptions: return Router.youtubeSubscriptions
-        case .reels:
-            if features.features.igReels == .following {
-                if let first = clips.list(.instagram).ids.first { return Router.reelURL(first) }
-                return Router.instagramFollowing
-            }
-            return URL(string: "https://www.instagram.com/reels/")!
-        case .shorts:
-            if features.features.ytShorts == .following {
-                if let first = clips.list(.youtube).ids.first { return Router.shortURL(first) }
-                return Router.youtubeSubscriptions
-            }
-            return URL(string: "https://m.youtube.com/shorts")!
+        let f = features.features
+        if role == .reels, f.igReels == .following {
+            if let first = clips.list(.instagram).ids.first { return Router.reelURL(first) }
+            return Router.instagramFollowing
         }
+        if role == .shorts, f.ytShorts == .following {
+            if let first = clips.list(.youtube).ids.first { return Router.shortURL(first) }
+            return Router.youtubeSubscriptions
+        }
+        let pages = f.pages(for: role.site)
+        return (pages.first { $0.id == role.page } ?? pages[0]).start
     }
 
-    /// Moves one tab left (-1) or right (+1) among the visible tabs. No wrap-around.
+    // MARK: Moving around
+
+    /// A swipe: one page left (-1) or right (+1) inside the app, then on to
+    /// the next tab. No wrap-around.
     func step(_ delta: Int) {
+        if case .site(let site) = tab {
+            let pages = pages(for: site)
+            let i = pages.firstIndex(of: currentPage(site)) ?? 0
+            if pages.indices.contains(i + delta) {
+                page[site] = pages[i + delta].id
+                touchCurrent()
+                return
+            }
+        }
         let tabs = visibleTabs
-        guard let i = tabs.firstIndex(of: tab) else { tab = .messages; return }
-        let next = i + delta
-        guard tabs.indices.contains(next) else { return }
-        tab = tabs[next]
+        guard let i = tabs.firstIndex(of: tab) else { tab = tabs[0]; touchCurrent(); return }
+        guard tabs.indices.contains(i + delta) else { return }
+        tab = tabs[i + delta]
+        touchCurrent()
     }
 
     /// Tapping the current tab again takes its page back to the start.
     func select(_ target: SiftTab) {
-        if target == tab {
-            switch target {
-            case .messages: controller(.messages).goHome()
-            case .feed: controller(.feed).goHome()
-            case .search: controller(.search).goHome()
-            case .clips: controller(clipRole).goHome()
-            case .subscriptions: controller(.subscriptions).goHome()
-            case .settings: break
-            }
+        if target == tab, let role = currentRole {
+            controller(role).goHome()
         }
         tab = target
+        touchCurrent()
     }
 
-    /// Opens a link that came from another page.
+    /// Picks a page inside an app. Picking the current one takes it back to its start.
+    func select(page id: String, in site: SiteID) {
+        if currentPage(site).id == id {
+            controller(role(for: site)).goHome()
+        } else {
+            page[site] = id
+        }
+        touchCurrent()
+    }
+
+    /// Opens a link that came from another page, in its app's current page.
     func openShared(_ url: URL, in site: SiteID) {
-        tab = .home(for: site)
-        controller(.home(for: site)).loadShared(url)
+        tab = .site(site)
+        touchCurrent()
+        controller(role(for: site)).loadShared(url)
     }
 
     func open(_ url: URL, in site: SiteID) {
-        tab = .home(for: site)
-        controller(.home(for: site)).load(url)
+        tab = .site(site)
+        touchCurrent()
+        controller(role(for: site)).load(url)
     }
 
     /// Opens the site's login page on its own page.
@@ -200,10 +249,6 @@ final class WebStore: ObservableObject {
         }
     }
 
-    private static func defaultClipSite(_ f: Features) -> SiteID {
-        f.ytShorts == .off && f.igReels != .off ? .instagram : .youtube
-    }
-
     /// Looks for new filters (see FilterUpdates). New ones apply from the
     /// next page load, so nothing reloads under the user.
     func checkFilterUpdates(force: Bool = false) async {
@@ -213,9 +258,14 @@ final class WebStore: ObservableObject {
     }
 
     private func featuresChanged(from old: Features, to new: Features) {
-        // Rebuild every page's scripts, but reload only the pages whose flags
-        // changed (flipping a YouTube switch must not reload an open DM).
         for (role, controller) in controllers {
+            // An app turned off, or a page whose switch went off: drop its web view.
+            guard new.isEnabled(role.site), new.pages(for: role.site).contains(where: { $0.id == role.page }) else {
+                close(role)
+                continue
+            }
+            // Rebuild every page's scripts, but reload only the pages whose flags
+            // changed (flipping a YouTube switch must not reload an open DM).
             if Site.flags(for: role, features: old) == Site.flags(for: role, features: new) {
                 controller.loadScripts(new)
             } else {
@@ -223,7 +273,7 @@ final class WebStore: ObservableObject {
             }
         }
         if !visibleTabs.contains(tab) { tab = .settings }
-        if new.clips(clipSite) == .off { clipSite = Self.defaultClipSite(new) }
+        touchCurrent()
     }
 }
 
@@ -257,7 +307,7 @@ final class WebController: NSObject, ObservableObject {
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
 
-        webView.customUserAgent = Site.userAgent
+        webView.customUserAgent = Site.userAgent(for: role.site)
         webView.allowsBackForwardNavigationGestures = true
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -292,6 +342,11 @@ final class WebController: NSObject, ObservableObject {
 
     func goHome() {
         load(store?.start(for: role) ?? Router.start(for: site))
+    }
+
+    /// What the page calls the accounts you follow, for the end-of-clips note.
+    private var followedName: String {
+        site == .instagram ? "people you follow" : "your subscriptions"
     }
 
     /// New switches: swap the page scripts and reload an open page.
@@ -334,9 +389,7 @@ final class WebController: NSObject, ObservableObject {
         if case .redirect(let target) = decision, target == lastAllowed,
            policy.features.clips(site) == .following,
            let id = Router.clipID(url), let last = lastAllowed, Router.clipID(last) != nil, Router.clipID(last) != id {
-            store?.show(note: site == .instagram
-                ? "That's all from people you follow"
-                : "That's all from your subscriptions")
+            store?.show(note: "That's all from \(followedName)")
         }
         return decision
     }
