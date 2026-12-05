@@ -42,7 +42,7 @@ final class FeaturesTests: XCTestCase {
         XCTAssertFalse(f.ytUpNext)
         XCTAssertFalse(f.ytAutoplay)
         XCTAssertEqual(SiftTab.visible(f), [.site(.instagram), .site(.youtube), .settings])
-        XCTAssertEqual(f.pages(for: .instagram).map(\.id), ["messages", "search", "notifications"])
+        XCTAssertEqual(f.pages(for: .instagram).map(\.id), ["messages", "search", "notifications", "profile"])
         XCTAssertEqual(f.pages(for: .youtube).map(\.id), ["subscriptions", "library"])
     }
 
@@ -72,9 +72,9 @@ final class FeaturesTests: XCTestCase {
 
     func testTabsFollowSwitches() {
         // Switches add and remove pages inside an app's tab, never tabs.
-        XCTAssertEqual(with { $0.igFeed = true }.pages(for: .instagram).map(\.id), ["messages", "feed", "search", "notifications"])
+        XCTAssertEqual(with { $0.igFeed = true }.pages(for: .instagram).map(\.id), ["messages", "feed", "search", "notifications", "profile"])
         XCTAssertEqual(with { $0.ytShorts = .following }.pages(for: .youtube).map(\.id), ["subscriptions", "shorts", "library"])
-        XCTAssertEqual(with { $0.igSearch = false; $0.igNotifications = false }.pages(for: .instagram).map(\.id), ["messages"])
+        XCTAssertEqual(with { $0.igSearch = false; $0.igNotifications = false }.pages(for: .instagram).map(\.id), ["messages", "profile"])
         XCTAssertEqual(with { $0.igExplore = true; $0.igReels = .all }.pages(for: .instagram).map(\.id),
                        ["messages", "search", "reels", "explore", "notifications"])
         XCTAssertEqual(SiftTab.visible(with { $0.igFeed = true }), [.site(.instagram), .site(.youtube), .settings])
@@ -110,6 +110,18 @@ final class FeaturesTests: XCTestCase {
     func testProfilesSwitch() {
         XCTAssertEqual(ig("https://www.instagram.com/someone/", with { $0.igProfiles = false }), inbox)
         XCTAssertEqual(ig("https://www.instagram.com/p/AbC/", with { $0.igProfiles = false }), .allow)
+    }
+
+    func testYourOwnProfileAlwaysOpens() {
+        let off = with { $0.igProfiles = false }
+        let mine = RoutePolicy(features: off, me: "My.Name_1")
+        let url = URL(string: "https://www.instagram.com/my.name_1/")!
+        XCTAssertEqual(Router.decide(url, in: .instagram, policy: mine), .allow)
+        XCTAssertEqual(Router.decide(URL(string: "https://www.instagram.com/someone/")!, in: .instagram, policy: mine), inbox)
+        XCTAssertEqual(Features.strict.pages(for: .instagram).last?.id, "profile")
+        XCTAssertTrue(InstagramMe.valid("my.name_1"))
+        XCTAssertFalse(InstagramMe.valid("bad/name"))
+        XCTAssertFalse(InstagramMe.valid(""))
     }
 
     func testStoriesAndNotificationsSwitches() {
@@ -230,7 +242,6 @@ final class FeaturesTests: XCTestCase {
         XCTAssertFalse(ig.contains("no-comments"))
         XCTAssertFalse(ig.contains("no-stories"))
         let yt = Features.strict.flags(for: .youtube)
-        XCTAssertTrue(yt.contains("no-captions"))
         XCTAssertTrue(yt.contains("no-nav"))
         XCTAssertFalse(yt.contains("no-library"))
     }
@@ -241,7 +252,7 @@ final class FeaturesTests: XCTestCase {
             (.instagram, { $0.igSuggested = true }), (.instagram, { $0.igComments = false }),
             (.instagram, { $0.igSaved = false }), (.instagram, { $0.igNav = true }),
             (.instagram, { $0.igExplore = true }), (.instagram, { $0.igNotifications = false }),
-            (.youtube, { $0.ytLibrary = false }), (.youtube, { $0.ytCaptions = true }),
+            (.youtube, { $0.ytLibrary = false }),
             (.youtube, { $0.ytNav = true }), (.youtube, { $0.ytAutoplay = true }),
         ]
         for (index, (site, change)) in changes.enumerated() {

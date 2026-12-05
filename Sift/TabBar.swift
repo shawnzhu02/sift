@@ -44,9 +44,15 @@ struct TabBar: View {
             store.select(tab)
         } label: {
             VStack(spacing: 3) {
-                Image(systemName: tab.symbol)
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(height: 22)
+                Group {
+                    if case .site(let site) = tab {
+                        SiteLogo(site: site, size: 20)
+                    } else {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 19, weight: .semibold))
+                    }
+                }
+                .frame(height: 22)
                 Text(tab.title)
                     .font(.system(size: 10, weight: .semibold))
                     .lineLimit(1)

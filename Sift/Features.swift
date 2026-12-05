@@ -70,8 +70,6 @@ struct Features: Codable, Equatable {
     var igSaved = true
     /// Instagram's own bottom bar.
     var igNav = false
-    /// Captions on videos. Off, Sift keeps them switched off.
-    var ytCaptions = false
     /// YouTube's own bottom bar.
     var ytNav = false
 
@@ -171,7 +169,6 @@ struct Features: Codable, Equatable {
             case "upnext": return ytUpNext
             case "autoplay": return ytAutoplay
             case "library": return ytLibrary
-            case "captions": return ytCaptions
             case "nav": return ytNav
             default: return true
             }
@@ -248,7 +245,6 @@ struct Features: Codable, Equatable {
         igComments = try c.decodeIfPresent(Bool.self, forKey: .igComments) ?? d.igComments
         igSaved = try c.decodeIfPresent(Bool.self, forKey: .igSaved) ?? d.igSaved
         igNav = try c.decodeIfPresent(Bool.self, forKey: .igNav) ?? d.igNav
-        ytCaptions = try c.decodeIfPresent(Bool.self, forKey: .ytCaptions) ?? d.ytCaptions
         ytNav = try c.decodeIfPresent(Bool.self, forKey: .ytNav) ?? d.ytNav
         apps = (try? c.decodeIfPresent([String: Bool].self, forKey: .apps)) ?? [:]
         order = (try? c.decodeIfPresent([String].self, forKey: .order)) ?? []
@@ -294,7 +290,6 @@ struct Features: Codable, Equatable {
             if !ytUpNext { f.append("no-upnext") }
             if !ytAutoplay { f.append("no-autoplay") }
             if !ytLibrary { f.append("no-library") }
-            if !ytCaptions { f.append("no-captions") }
             if !ytNav { f.append("no-nav") }
         default:
             let spec = site.spec
@@ -337,7 +332,6 @@ struct Features: Codable, Equatable {
             if !ytUpNext { parts.append("Up next and the end screen are hidden.") }
             if !ytAutoplay { parts.append("Autoplay is off.") }
             if !ytComments { parts.append("Comments are hidden.") }
-            if !ytCaptions { parts.append("Captions are kept off.") }
             parts.append("Ads and \"open app\" prompts are always hidden.")
         default:
             let spec = site.spec

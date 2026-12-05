@@ -49,8 +49,37 @@ struct WebRole: Hashable {
     static let messages = WebRole(.instagram, "messages")
     static let feed = WebRole(.instagram, "feed")
     static let reels = WebRole(.instagram, "reels")
+    static let profile = WebRole(.instagram, "profile")
     static let subscriptions = WebRole(.youtube, "subscriptions")
     static let shorts = WebRole(.youtube, "shorts")
+}
+
+/// Your own Instagram username, learned from the page (instagram.js) and kept
+/// between launches. The Profile page starts on it.
+enum InstagramMe {
+    static let key = "instagram.me"
+
+    static func valid(_ name: String) -> Bool {
+        (1...30).contains(name.count) && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_") }
+    }
+
+    static var username: String? {
+        get {
+            guard let name = UserDefaults.standard.string(forKey: key), valid(name) else { return nil }
+            return name
+        }
+        set {
+            if let name = newValue, valid(name) {
+                UserDefaults.standard.set(name, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+    }
+
+    static func profileURL(_ name: String) -> URL {
+        URL(string: "https://www.instagram.com/\(name)/")!
+    }
 }
 
 /// Owns the web views (so they survive tab switches), the switches, the
@@ -153,7 +182,7 @@ final class WebStore: ObservableObject {
     }
 
     func policy(for site: SiteID) -> RoutePolicy {
-        RoutePolicy(features: features.features, clips: clips.list(site))
+        RoutePolicy(features: features.features, clips: clips.list(site), me: site == .instagram ? InstagramMe.username : nil)
     }
 
     /// Where a role's page starts.
@@ -167,8 +196,18 @@ final class WebStore: ObservableObject {
             if let first = clips.list(.youtube).ids.first { return Router.shortURL(first) }
             return Router.youtubeSubscriptions
         }
+        if role == .profile, let me = InstagramMe.username {
+            return InstagramMe.profileURL(me)
+        }
         let pages = f.pages(for: role.site)
         return (pages.first { $0.id == role.page } ?? pages[0]).start
+    }
+
+    /// instagram.js found your username. The Profile page moves to your profile.
+    func learned(me name: String) {
+        guard InstagramMe.valid(name), InstagramMe.username != name else { return }
+        InstagramMe.username = name
+        controllers[.profile]?.goHome()
     }
 
     // MARK: Moving around
@@ -242,6 +281,7 @@ final class WebStore: ObservableObject {
     /// Clears cookies and site data for every page (signs out of everything).
     func signOutEverywhere() {
         let store = WKWebsiteDataStore.default()
+        InstagramMe.username = nil
         store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
             Task { @MainActor in
                 self.controllers.values.forEach { $0.reset() }
@@ -451,6 +491,12 @@ final class WebController: NSObject, ObservableObject {
         store?.clips.add(ids, for: site)
     }
 
+    /// Your own username, reported by instagram.js.
+    fileprivate func meReported(_ name: String) {
+        guard site == .instagram else { return }
+        store?.learned(me: name)
+    }
+
     /// In-page URL change reported by common.js.
     fileprivate func pageReported(_ url: URL) {
         guard url != lastAllowed else { return }
@@ -521,6 +567,9 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
             guard let ids = body["ids"] as? [String] else { return }
             let clean = ids.filter { id in id.count <= 64 && id.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" } }
             Task { @MainActor in self.target?.clipsReported(clean) }
+        case "me":
+            guard let name = body["user"] as? String else { return }
+            Task { @MainActor in self.target?.meReported(name) }
         default:
             guard let href = body["href"] as? String, let url = URL(string: href) else { return }
             Task { @MainActor in self.target?.pageReported(url) }

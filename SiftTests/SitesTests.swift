@@ -145,8 +145,7 @@ final class SitesTests: XCTestCase {
         XCTAssertFalse(f.ytComments)
         XCTAssertEqual(f.enabledSites, [.instagram, .youtube])
         XCTAssertFalse(f.igSuggested)
-        XCTAssertFalse(f.ytCaptions)
-        XCTAssertEqual(f.pages(for: .instagram).map(\.id), ["messages", "feed", "search", "reels", "notifications"])
+        XCTAssertEqual(f.pages(for: .instagram).map(\.id), ["messages", "feed", "search", "reels", "notifications", "profile"])
     }
 
     func testSwitchFlags() {

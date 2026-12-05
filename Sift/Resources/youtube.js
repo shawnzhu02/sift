@@ -138,31 +138,95 @@
     }
   }, true);
 
-  // Captions switch off: going fullscreen makes iOS and YouTube switch subtitles on by themselves.
-  // Turn every text track off, and press YouTube's CC button back if it's on.
+  // Captions stay the way you left them. Going fullscreen makes iOS and
+  // YouTube switch subtitles on by themselves: if they were off before, they
+  // are switched back off. If you had them on, they stay on. There is no
+  // Settings switch for this; YouTube's own CC button is the control.
+  var captionsWanted = false;   // the settled state outside fullscreen
+  var captionsSeen = false;     // the newest state, not yet settled
+  var captionsSeenAt = 0;
+  var enforceUntil = 0;         // keep them off until then (a fullscreen change just happened)
+  var wasFullscreen = false;
+  var fullscreenChoice = null;  // what you picked yourself while in fullscreen
+
+  function inFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+    var videos = document.querySelectorAll('video');
+    for (var i = 0; i < videos.length; i++) {
+      if (videos[i].webkitDisplayingFullscreen) return true;
+    }
+    return false;
+  }
+
+  function captionsShowing() {
+    if (document.querySelector('.ytp-subtitles-button[aria-pressed="true"]')) return true;
+    var videos = document.querySelectorAll('video');
+    for (var i = 0; i < videos.length; i++) {
+      try {
+        for (var j = 0; j < videos[i].textTracks.length; j++) {
+          if (videos[i].textTracks[j].mode === 'showing') return true;
+        }
+      } catch (e) {}
+    }
+    return false;
+  }
+
   function captionsOff() {
-    if (!has('no-captions')) return;
     document.querySelectorAll('video').forEach(function (v) {
       try {
         for (var i = 0; i < v.textTracks.length; i++) {
-          var track = v.textTracks[i];
-          if (track.mode !== 'disabled') track.mode = 'disabled';
-        }
-        if (!v.__siftTracks) {
-          v.__siftTracks = true;
-          // Tracks YouTube adds later (or fullscreen adds) are switched off as they appear.
-          v.textTracks.addEventListener('addtrack', captionsOff);
-          v.textTracks.addEventListener('change', captionsOff);
+          if (v.textTracks[i].mode === 'showing') v.textTracks[i].mode = 'disabled';
         }
       } catch (e) {}
     });
     var cc = document.querySelector('.ytp-subtitles-button[aria-pressed="true"]');
     if (cc) { try { cc.click(); } catch (e) {} }
   }
-  ['fullscreenchange', 'webkitfullscreenchange', 'webkitbeginfullscreen', 'webkitendfullscreen',
-   'webkitpresentationmodechanged', 'play', 'loadedmetadata'].forEach(function (name) {
-    document.addEventListener(name, function () { captionsOff(); setTimeout(captionsOff, 400); }, true);
-  });
 
-  window.__siftWatch(function () { captionsOff(); sweep(); });
+  function captionsTick() {
+    var now = Date.now();
+    var full = inFullscreen();
+    if (full !== wasFullscreen) {
+      // Entering or leaving fullscreen. A choice made by hand in fullscreen is kept on the way out.
+      if (!full && fullscreenChoice !== null) captionsWanted = fullscreenChoice;
+      fullscreenChoice = null;
+      wasFullscreen = full;
+      enforceUntil = now + 2500;
+      captionsSeenAt = now;
+    }
+    var showing = captionsShowing();
+    if (now < enforceUntil) {
+      if (!captionsWanted && showing) captionsOff();
+      return;
+    }
+    if (full) {
+      fullscreenChoice = showing;
+      return;
+    }
+    // Outside fullscreen: a state that has held for a second is your choice.
+    if (showing !== captionsSeen) { captionsSeen = showing; captionsSeenAt = now; }
+    else if (now - captionsSeenAt > 1000) captionsWanted = showing;
+  }
+
+  function watchTracks() {
+    document.querySelectorAll('video').forEach(function (v) {
+      if (v.__siftTracks) return;
+      v.__siftTracks = true;
+      try {
+        v.textTracks.addEventListener('addtrack', captionsTick);
+        v.textTracks.addEventListener('change', captionsTick);
+      } catch (e) {}
+    });
+  }
+
+  ['fullscreenchange', 'webkitfullscreenchange', 'webkitbeginfullscreen', 'webkitendfullscreen',
+   'webkitpresentationmodechanged'].forEach(function (name) {
+    document.addEventListener(name, function () {
+      captionsTick();
+      [150, 400, 900, 1600, 2300].forEach(function (ms) { setTimeout(captionsTick, ms); });
+    }, true);
+  });
+  setInterval(captionsTick, 500);
+
+  window.__siftWatch(function () { watchTracks(); sweep(); });
 })();

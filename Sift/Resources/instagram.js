@@ -183,7 +183,51 @@
     if (first.parentElement && card.parentElement !== first.parentElement) first.parentElement.insertBefore(card, first);
   }
 
+  // Your own username, for the Profile page. Read from the profile link in
+  // Instagram's bottom bar (still in the page while Sift hides it). On the
+  // Profile page before the name is known, Instagram's own account data is
+  // asked once.
+  var NOT_USERS = ['explore', 'reels', 'reel', 'direct', 'accounts', 'p', 'stories', 'create', 'notifications'];
+  var sentMe = '';
+  var askedMe = false;
+
+  function reportMe(name) {
+    if (!name || name === sentMe || !/^[A-Za-z0-9._]{1,30}$/.test(name)) return;
+    sentMe = name;
+    try {
+      window.webkit.messageHandlers.sift.postMessage({ type: 'me', user: name });
+    } catch (e) {}
+  }
+
+  function findMe() {
+    var anchor = document.querySelector('a[href="/explore/"], a[href="/reels/"]');
+    var bar = anchor;
+    for (var i = 0; bar && i < 8; i++) {
+      bar = bar.parentElement;
+      if (bar && bar.querySelector('a[href="/"]')) break;
+    }
+    if (bar && bar !== document.body && bar.querySelector('a[href="/"]')) {
+      var links = bar.querySelectorAll('a[href]');
+      for (var j = links.length - 1; j >= 0; j--) {
+        var m = /^\/([A-Za-z0-9._]{1,30})\/$/.exec(links[j].getAttribute('href') || '');
+        if (m && NOT_USERS.indexOf(m[1]) === -1 && links[j].querySelector('img')) return reportMe(m[1]);
+      }
+    }
+    if (window.__siftRole !== 'profile' || askedMe || sentMe) return;
+    if (location.pathname.indexOf('/accounts/edit') !== 0) return;
+    askedMe = true;
+    try {
+      fetch('/api/v1/accounts/edit/web_form_data/', {
+        credentials: 'include',
+        headers: { 'X-IG-App-ID': '936619743392459', 'X-Requested-With': 'XMLHttpRequest' }
+      }).then(function (r) { return r.json(); }).then(function (data) {
+        reportMe(data && data.form_data && data.form_data.username);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   function sweep() {
+    findMe();
     // "Its own menu bar" switch off. The Feed page keeps the bar while
     // posting is on (keep-nav), because Create lives there.
     if (has('no-nav') && !has('keep-nav')) hideBottomNav();

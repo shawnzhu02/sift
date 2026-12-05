@@ -88,15 +88,6 @@ html[data-sift~="no-search"] button[aria-label="Search YouTube"] {
   display: none !important;
 }
 
-/* Captions switch off: YouTube's caption layer and its CC button. */
-html[data-sift~="no-captions"] .ytp-caption-window-container,
-html[data-sift~="no-captions"] .caption-window,
-html[data-sift~="no-captions"] .ytp-caption-segment,
-html[data-sift~="no-captions"] button.ytp-subtitles-button,
-html[data-sift~="no-captions"] .ytp-subtitles-button {
-  display: none !important;
-}
-
 /* Library switch off: links to your library and history. */
 html[data-sift~="no-library"] a[href="/feed/library"],
 html[data-sift~="no-library"] a[href="/feed/history"],

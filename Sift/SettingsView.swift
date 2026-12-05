@@ -6,6 +6,8 @@ struct SettingsView: View {
     @EnvironmentObject private var featureStore: FeatureStore
     @State private var confirmSignOut = false
     @State private var confirmReset = false
+    /// The app whose switches are showing.
+    @AppStorage("settings.site") private var pickedSite = SiteID.instagram.rawValue
 
     private var f: Binding<Features> { $featureStore.features }
 
@@ -49,15 +51,29 @@ struct SettingsView: View {
                 }
             }
 
-            if featureStore.features.isEnabled(.instagram) {
-                presetsSection
-                instagramSection
-            }
-            if featureStore.features.isEnabled(.youtube) {
-                youtubeSection
-            }
-            ForEach(featureStore.features.enabledSites.filter { !$0.spec.features.isEmpty }) { site in
-                siteSection(site)
+            if let site = shownSite {
+                Section {
+                    Picker(selection: Binding(get: { site }, set: { pickedSite = $0.rawValue })) {
+                        ForEach(featureStore.features.enabledSites) { Text($0.spec.name).tag($0) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            SiteBadge(site: site, size: 30)
+                            Text("Switches for")
+                        }
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("App switches")
+                }
+                switch site {
+                case .instagram:
+                    presetsSection
+                    instagramSection
+                case .youtube:
+                    youtubeSection
+                default:
+                    siteSection(site)
+                }
             }
 
             Section {
@@ -124,6 +140,12 @@ struct SettingsView: View {
         }
     }
 
+    /// The app picked in the menu, or the first app that is on.
+    private var shownSite: SiteID? {
+        let on = featureStore.features.enabledSites
+        return on.first { $0.rawValue == pickedSite } ?? on.first
+    }
+
     // MARK: - Apps
 
     private var appsSection: some View {
@@ -167,8 +189,6 @@ struct SettingsView: View {
                 ))
             }
             shortcut("\(spec.name) settings", "gearshape", spec.account, site)
-        } header: {
-            Text(spec.name)
         } footer: {
             Text(spec.note)
         }
@@ -196,7 +216,7 @@ struct SettingsView: View {
         } header: {
             Text("Quick setups")
         } footer: {
-            Text("Changes only the Instagram switches below. Back to strict resets everything.")
+            Text("Changes only the Instagram switches. Back to strict resets everything.")
         }
     }
 
@@ -231,10 +251,8 @@ struct SettingsView: View {
             SwitchRow("Saved", "bookmark", "Your saved posts.", f.igSaved)
             SwitchRow(SiteSpec.nav.title, SiteSpec.nav.symbol, SiteSpec.nav.detail, f.igNav)
             shortcut("Instagram settings", "gearshape", "https://www.instagram.com/accounts/edit/", .instagram)
-        } header: {
-            Text("Instagram")
         } footer: {
-            Text("Your DMs are always on.")
+            Text("Your DMs and your own profile are always on.")
         }
     }
 
@@ -254,14 +272,11 @@ struct SettingsView: View {
             SwitchRow("Up next", "list.bullet.below.rectangle", "Related videos under a video and the end screen.", f.ytUpNext)
             SwitchRow("Autoplay", "play.circle", "Start the next video when one ends.", f.ytAutoplay)
             SwitchRow("Home", "house", "YouTube's recommended Home feed and trending. Adds a Home page.", f.ytHome)
-            SwitchRow("Captions", "captions.bubble", "Subtitles on videos. Off, Sift keeps them switched off.", f.ytCaptions)
             SwitchRow(SiteSpec.nav.title, SiteSpec.nav.symbol, SiteSpec.nav.detail, f.ytNav)
             if featureStore.features.ytLibrary {
                 shortcut("History", "clock.arrow.circlepath", "https://m.youtube.com/feed/history", .youtube)
             }
             shortcut("Google account", "person.crop.circle", "https://myaccount.google.com/", .youtube)
-        } header: {
-            Text("YouTube")
         } footer: {
             Text("Your Subscriptions are always on.")
         }

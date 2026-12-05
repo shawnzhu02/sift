@@ -89,7 +89,7 @@ struct SiteRoute: Equatable {
 struct SiteSpec {
     let id: SiteID
     let name: String
-    /// SF Symbol for the tab and the badge.
+    /// SF Symbol for the tab and the badge, used only if the logo image is missing.
     let symbol: String
     /// Badge colors (0xRRGGBB): one for a flat badge, more for a gradient.
     let colors: [UInt32]
@@ -135,6 +135,9 @@ struct SiteSpec {
         id == Self.nav.id ? Self.nav : features.first { $0.id == id }
     }
 
+    /// The site's logo in the asset catalog (a template image, tinted where shown).
+    var logo: String { "logo-\(id.rawValue)" }
+
     var accountURL: URL { URL(string: account)! }
     var loginURL: URL { URL(string: login)! }
 
@@ -172,6 +175,9 @@ struct SiteSpec {
             SitePage("reels", "Reels", "https://www.instagram.com/reels/", needs: "reels"),
             SitePage("explore", "Explore", "https://www.instagram.com/explore/", needs: "explore"),
             SitePage("notifications", "Activity", "https://www.instagram.com/notifications/", needs: "notifications"),
+            // Your own profile. It starts on the account page until Sift has
+            // learned your username (see InstagramMe), then on your profile.
+            SitePage("profile", "Profile", "https://www.instagram.com/accounts/edit/"),
         ],
         features: [], routes: [], reserved: [], desktop: false,
         note: "Your DMs are always on.")

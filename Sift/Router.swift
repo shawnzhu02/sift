@@ -32,10 +32,13 @@ struct RoutePolicy: Equatable {
     var features: Features
     /// Clips from people you follow, for the tab's site.
     var clips: ClipList
+    /// Your own Instagram username, once known. Your own profile always opens.
+    var me: String?
 
-    init(features: Features = .strict, clips: ClipList = ClipList()) {
+    init(features: Features = .strict, clips: ClipList = ClipList(), me: String? = nil) {
         self.features = features
         self.clips = clips
+        self.me = me
     }
 }
 
@@ -309,7 +312,8 @@ enum Router {
         default:
             guard !instagramReserved.contains(first) else { return .allow }
             guard seg.count >= 2 else {
-                // A profile page.
+                // A profile page. Your own always opens.
+                if let me = policy.me, me.lowercased() == first { return .allow }
                 return f.igProfiles ? .allow : .redirect(instagramInbox)
             }
             let second = seg[1].lowercased()

@@ -152,7 +152,28 @@ struct ConnectCard: View {
     }
 }
 
-/// Small colored square with the site's symbol.
+/// The site's logo, tinted by the foreground style around it. Falls back to
+/// the site's SF Symbol if the image is missing.
+struct SiteLogo: View {
+    let site: SiteID
+    var size: CGFloat = 22
+
+    var body: some View {
+        if UIImage(named: site.spec.logo) != nil {
+            Image(site.spec.logo)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: site.spec.symbol)
+                .font(.system(size: size * 0.85, weight: .semibold))
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+/// Small colored square with the site's logo.
 struct SiteBadge: View {
     let site: SiteID
     var size: CGFloat = 40
@@ -168,14 +189,20 @@ struct SiteBadge: View {
         return AnyShapeStyle(colors.first ?? .gray)
     }
 
+    /// A bright badge color (Snapchat's yellow) takes a black logo.
+    private var lightBadge: Bool {
+        guard let hex = site.spec.colors.first else { return false }
+        let r = Double((hex >> 16) & 0xFF), g = Double((hex >> 8) & 0xFF), b = Double(hex & 0xFF)
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 170
+    }
+
     var body: some View {
         RoundedRectangle(cornerRadius: size / 4, style: .continuous)
             .fill(fill)
             .frame(width: size, height: size)
             .overlay(
-                Image(systemName: site.spec.symbol)
-                    .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundStyle(.white)
+                SiteLogo(site: site, size: size * 0.56)
+                    .foregroundStyle(lightBadge ? Color.black : Color.white)
             )
     }
 }
