@@ -119,9 +119,14 @@ enum Router {
 
     // MARK: - Sites decided by their table
 
+    /// Share-link hosts: one path segment that would otherwise look like a profile name.
+    static let shortLinkHosts: Set<String> = ["vm.tiktok.com", "vt.tiktok.com", "pin.it", "fb.watch", "fb.me"]
+
     /// The switch a URL belongs to on a table-driven site, if any.
     static func feature(for url: URL, in spec: SiteSpec) -> String? {
         let host = url.host?.lowercased() ?? ""
+        // A short link someone sent you is a shared video or pin, not a profile: it always opens.
+        if shortLinkHosts.contains(host) { return nil }
         let seg = segments(url)
         for route in spec.routes {
             if let only = route.host, host != only, !host.hasSuffix("." + only) { continue }
@@ -181,7 +186,12 @@ enum Router {
     static func isAuthHost(_ url: URL, for tab: SiteID) -> Bool {
         guard let host = url.host?.lowercased(), let paths = tab.spec.auth[host] else { return false }
         if paths.isEmpty { return true }
-        let path = url.path.lowercased()
+        var path = url.path.lowercased()
+        // Facebook's sign-in dialog carries an API version first: /v19.0/dialog/oauth.
+        if let first = segments(url).first?.lowercased(), first.hasPrefix("v"), first.dropFirst().first?.isNumber == true,
+           first.dropFirst().allSatisfy({ $0.isNumber || $0 == "." }) {
+            path = String(path.dropFirst(first.count + 1))
+        }
         return paths.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
@@ -257,7 +267,8 @@ enum Router {
         guard let first = seg.first?.lowercased() else {
             // Home. With the feed (or following-only Reels) on, only the
             // Following view, never the recommended one.
-            guard f.igFeed || f.igReels != .off else { return .redirect(instagramInbox) }
+            // (Following-only Reels collects its list from that feed; Reels = All doesn't need it.)
+            guard f.igFeed || f.igReels == .following else { return .redirect(instagramInbox) }
             return queryValue(url, "variant") == "following" ? .allow : .redirect(instagramFollowing)
         }
 

@@ -60,8 +60,7 @@ html[data-sift~="no-communities"] a[href$="/lists"] {
 
 /* Who to follow and ads switch off: promoted posts (the label check in x.js hides the rest). */
 html[data-sift~="no-suggested"] [data-testid="cellInnerDiv"]:has([data-testid="placementTracking"] [data-testid="tweet"]),
-html[data-sift~="no-suggested"] aside[aria-label="Who to follow"],
-html[data-sift~="no-suggested"] [data-testid="cellInnerDiv"]:has(> div > div > [data-testid="UserCell"]) {
+html[data-sift~="no-suggested"] aside[aria-label="Who to follow"] {
   display: none !important;
 }
 

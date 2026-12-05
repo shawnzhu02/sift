@@ -127,6 +127,13 @@ final class RouterTests: XCTestCase {
 
     func testLoginHostsStayInTab() {
         XCTAssertEqual(ig("https://www.facebook.com/login/"), .allow)
+        XCTAssertEqual(ig("https://m.facebook.com/login.php?next=x"), .allow)
+        XCTAssertEqual(ig("https://www.facebook.com/v19.0/dialog/oauth?client_id=1"), .allow)
+        XCTAssertEqual(ig("https://www.facebook.com/dialog/oauth?client_id=1"), .allow)
+        // Only Facebook's sign-in pages: the rest of Facebook doesn't load in the Instagram tab.
+        XCTAssertEqual(ig("https://www.facebook.com/reel/123"), .openExternal(u("https://www.facebook.com/reel/123")))
+        XCTAssertEqual(ig("https://m.facebook.com/"), .openExternal(u("https://m.facebook.com/")))
+        XCTAssertEqual(ig("https://www.facebook.com/video/1"), .openExternal(u("https://www.facebook.com/video/1")))
         XCTAssertEqual(yt("https://accounts.google.com/ServiceLogin"), .allow)
         XCTAssertEqual(yt("https://www.facebook.com/"), .openExternal(u("https://www.facebook.com/")))
     }

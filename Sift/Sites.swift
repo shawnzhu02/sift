@@ -123,8 +123,15 @@ struct SiteSpec {
     /// Sign-in with Google or Apple, which most sites offer.
     static let sso: [String: [String]] = [
         "accounts.google.com": [],
+        // A fresh Google sign-in hops through here to set YouTube's cookie.
+        "accounts.youtube.com": ["/accounts"],
         "appleid.apple.com": [],
     ]
+
+    /// "Log in with Facebook" from Instagram: only Facebook's sign-in pages stay in the tab.
+    /// The rest of Facebook is the Facebook app's (or Safari's), with its own filters.
+    static let facebookLogin = ["/login", "/login.php", "/dialog", "/checkpoint", "/two_step_verification",
+                                "/two_factor", "/recover", "/privacy/consent", "/oidc", "/cookie/consent"]
 
     /// The switch every site has: its own menu bar, which Sift's tabs replace.
     static let nav = SiteFeature(
@@ -164,7 +171,8 @@ struct SiteSpec {
         id: .instagram, name: "Instagram", symbol: "camera.fill",
         colors: [0x833AB4, 0xE1306C, 0xF77737], beta: false,
         hosts: ["instagram.com", "instagr.am"],
-        auth: ["www.facebook.com": [], "m.facebook.com": [], "auth.meta.com": [], "accountscenter.meta.com": []],
+        auth: ["www.facebook.com": SiteSpec.facebookLogin, "m.facebook.com": SiteSpec.facebookLogin,
+               "auth.meta.com": [], "accountscenter.meta.com": []],
         login: "https://www.instagram.com/accounts/login/?next=%2Fdirect%2Finbox%2F",
         cookieDomains: ["instagram.com"], cookies: ["sessionid"], cookieValue: nil,
         account: "https://www.instagram.com/accounts/edit/",

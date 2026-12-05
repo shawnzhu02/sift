@@ -69,7 +69,9 @@
   // Helpers for the site scripts.
 
   // Hides every element matching `selector` whose own short text is one of
-  // `phrases` (lower case), or starts with one followed by a space. With
+  // `phrases` (lower case), or is a label that starts with one ("suggested
+  // for you", "promoted by Acme"). A longer line or one with punctuation is
+  // somebody's own words ("Popular opinion: ...") and stays. With
   // `container`, hides the nearest ancestor matching it instead (the whole
   // post or block). A container that is the page itself, or much taller than
   // the screen (a whole feed), is left alone and only the label goes.
@@ -84,7 +86,9 @@
       var t = (el.textContent || '').trim().toLowerCase();
       if (!t || t.length > 60) return;
       for (var i = 0; i < phrases.length; i++) {
-        if (t === phrases[i] || t.indexOf(phrases[i] + ' ') === 0) {
+        var label = t.indexOf(phrases[i] + ' ') === 0 &&
+          (el.closest('h1, h2, h3, h4, h5, [role="heading"]') || (t.length <= phrases[i].length + 12 && !/[:!?.,;"]/.test(t)));
+        if (t === phrases[i] || label) {
           window.__siftHide(block(el, container));
           return;
         }

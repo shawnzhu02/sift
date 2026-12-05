@@ -179,6 +179,9 @@ final class FeaturesTests: XCTestCase {
         XCTAssertEqual(ig("https://www.instagram.com/reels/", f), .allow)
         XCTAssertEqual(ig("https://www.instagram.com/reels/BBB/", f, prev: "https://www.instagram.com/reels/AAA/"), .allow)
         XCTAssertEqual(ig("https://www.instagram.com/someone/reels/", f), .allow)
+        // Reels = All doesn't bring the feed back: Feed is still off.
+        XCTAssertEqual(ig("https://www.instagram.com/", f), .redirect(Router.instagramInbox))
+        XCTAssertEqual(ig("https://www.instagram.com/?variant=following", f), .redirect(Router.instagramInbox))
     }
 
     func testReelsFollowingSwipesThroughListOnly() {

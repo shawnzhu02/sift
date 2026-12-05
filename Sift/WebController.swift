@@ -333,6 +333,10 @@ final class WebController: NSObject, ObservableObject {
     private var lastAllowed: URL?
     /// The next navigation came from a link shared in the other tab.
     private var sharedPending = false
+    /// When the last few redirects happened, to spot Sift and the site sending each other back and forth.
+    private var redirectTimes: [Date] = []
+    /// A redirect loop was just stopped: no more redirects until this time.
+    private var redirectsOffUntil = Date.distantPast
 
     init(role: WebRole, features: Features) {
         self.role = role
@@ -447,6 +451,18 @@ final class WebController: NSObject, ObservableObject {
             guard userTap, !inPage else { return }
             leave(decision)
         case .redirect(let target):
+            // A site can send the page Sift allows straight to one it blocks (X's empty search
+            // goes to Explore), and Sift would send it back, forever. After five redirects in
+            // eight seconds, stop on the site's account page and leave it be for a while.
+            let now = Date()
+            guard now >= redirectsOffUntil else { return }
+            redirectTimes = redirectTimes.filter { now.timeIntervalSince($0) < 8 } + [now]
+            if redirectTimes.count >= 5 {
+                redirectTimes = []
+                redirectsOffUntil = now.addingTimeInterval(10)
+                load(site.spec.accountURL)
+                return
+            }
             if inPage, let literal = jsString(target.absoluteString) {
                 webView.evaluateJavaScript("location.replace(\(literal));", completionHandler: nil)
             } else {

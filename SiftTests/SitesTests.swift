@@ -287,6 +287,22 @@ final class SitesTests: XCTestCase {
                        .redirect(u("https://m.facebook.com/groups/feed/")))
     }
 
+    func testShortShareLinksAlwaysOpen() {
+        // One path segment looks like a profile name, but these are shared videos and pins.
+        var tiktok = on(.tiktok)
+        tiktok.set("profiles", .tiktok, false)
+        XCTAssertEqual(go("https://vm.tiktok.com/ZMabc/", .tiktok, tiktok), .allow)
+        XCTAssertNotEqual(go("https://www.tiktok.com/@someone", .tiktok, tiktok), .allow)
+        var pinterest = on(.pinterest)
+        pinterest.set("profiles", .pinterest, false)
+        XCTAssertEqual(go("https://pin.it/abc", .pinterest, pinterest), .allow)
+        XCTAssertEqual(go("https://fb.watch/abc/", .facebook, on(.facebook)), .allow)
+    }
+
+    func testGoogleSignInHopStaysInTab() {
+        XCTAssertEqual(go("https://accounts.youtube.com/accounts/SetSID?ssdc=1", .reddit, on(.reddit)), .allow)
+    }
+
     func testTikTok() {
         let f = on(.tiktok)
         let messages = RouteDecision.redirect(u("https://www.tiktok.com/messages"))

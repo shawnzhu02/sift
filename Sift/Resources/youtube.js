@@ -87,7 +87,9 @@
     document.querySelectorAll('ytm-pivot-bar-item-renderer, yt-tab-shape, ytm-chip-cloud-chip-renderer')
       .forEach(function (el) {
         var label = (el.textContent || '').trim().toLowerCase();
-        if ((label === 'home' && has('no-home')) || (label === 'shorts' && has('no-shorts'))) hide(el);
+        // "Home" only in the bottom bar: a channel's own Home tab stays.
+        var bar = el.matches('ytm-pivot-bar-item-renderer');
+        if ((label === 'home' && bar && has('no-home')) || (label === 'shorts' && has('no-shorts'))) hide(el);
       });
 
     // "Watch in YouTube app" pop-up: close it (or hide it if there's no close button).
