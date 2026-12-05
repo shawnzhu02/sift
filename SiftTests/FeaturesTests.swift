@@ -76,7 +76,7 @@ final class FeaturesTests: XCTestCase {
         XCTAssertEqual(with { $0.ytShorts = .following }.pages(for: .youtube).map(\.id), ["subscriptions", "shorts", "library"])
         XCTAssertEqual(with { $0.igSearch = false; $0.igNotifications = false }.pages(for: .instagram).map(\.id), ["messages", "profile"])
         XCTAssertEqual(with { $0.igExplore = true; $0.igReels = .all }.pages(for: .instagram).map(\.id),
-                       ["messages", "search", "reels", "explore", "notifications"])
+                       ["messages", "search", "reels", "explore", "notifications", "profile"])
         XCTAssertEqual(SiftTab.visible(with { $0.igFeed = true }), [.site(.instagram), .site(.youtube), .settings])
     }
 
